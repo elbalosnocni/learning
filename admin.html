@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản trị điểm danh</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .modal{transition:opacity .2s ease}
+    [hidden]{display:none!important}
+  </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="./config.js"></script><script src="./api.js"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+  <section id="login-container" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
+      <div class="mb-6 text-center">
+        <img src="logo.png" alt="Logo Oishi" class="mx-auto mb-3 h-20 w-auto">
+        <h1 class="text-2xl font-bold">Quản trị hệ thống</h1><p class="mt-1 text-sm text-slate-500">Đăng nhập để xem dữ liệu điểm danh</p>
+      </div>
+      <div id="login-error" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert"></div>
+      <form id="login-form" class="space-y-4">
+        <label class="block text-sm font-medium">Tài khoản<input id="username" autocomplete="username" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"></label>
+        <label class="block text-sm font-medium">Mật khẩu<input id="password" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"></label>
+        <button id="btn-login" class="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Đăng nhập</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="dashboard-container" class="hidden">
+    <header class="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm">
+      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
+        <div class="flex items-center gap-3"><img src="logo.png" alt="Logo Oishi" class="h-11 w-auto"><div><h1 class="font-bold">QR Attendance Admin</h1><p class="text-xs text-slate-500">Hệ thống điểm danh Liwayway VN<span id="last-update" class="ml-2 text-slate-400"></span></p></div></div>
+        <div class="flex items-center gap-2"><a href="index.html" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-house mr-1"></i> Trang điểm danh</a><button onclick="handleLogout()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-right-from-bracket mr-1"></i> Đăng xuất</button></div>
+      </div>
+    </header>
+    <main class="mx-auto max-w-7xl space-y-6 px-4 py-6">
+      <section class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-end md:justify-between">
+        <div class="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label class="text-sm font-medium">Ngày xem<input type="date" id="filter-date" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" onchange="loadDashboardData()"></label>
+          <label class="text-sm font-medium">Tìm kiếm<input id="search-input" type="search" placeholder="Mã NV, họ tên..." class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" oninput="applyFiltersAndSearch()"></label>
+          <label class="text-sm font-medium">Trạng thái<select id="filter-status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" onchange="applyFiltersAndSearch()"><option value="ALL">Tất cả</option><option value="Đi trễ">Đi trễ</option><option value="Đúng giờ">Đúng giờ</option><option value="Vắng mặt">Vắng mặt</option><option value="Cảnh báo">Có cảnh báo</option></select></label>
+        </div>
+        <button onclick="exportToExcel()" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700"><i class="fa-solid fa-file-excel mr-2"></i>Xuất Excel (CSV)</button>
+      </section>
+      <div id="page-error" class="hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"></div>
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Tổng nhân sự</p><p id="stat-total" class="mt-1 text-3xl font-bold">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Đã điểm danh</p><p id="stat-present" class="mt-1 text-3xl font-bold text-emerald-600">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Đi trễ</p><p id="stat-late" class="mt-1 text-3xl font-bold text-amber-600">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Vắng mặt</p><p id="stat-absent" class="mt-1 text-3xl font-bold text-rose-600">0</p></article>
+      </div>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="font-bold">Vị trí điểm danh trực quan</h2><p class="text-xs text-slate-500">Vòng tròn là bán kính hợp lệ; các điểm màu là vị trí GPS đã ghi nhận trong ngày.</p></div><span id="geo-status" class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Chưa cấu hình khu vực</span></div>
+        <div class="grid gap-3 sm:grid-cols-4">
+          <label class="text-sm">Vĩ độ trung tâm<input id="geo-lat" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="10.98"></label>
+          <label class="text-sm">Kinh độ trung tâm<input id="geo-lng" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="106.65"></label>
+          <label class="text-sm">Bán kính (m)<input id="geo-radius" type="number" min="100" max="100" value="100" readonly class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <div class="flex items-end gap-2"><button onclick="captureAdminLocation()" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">Lấy GPS hiện tại</button><button onclick="saveGeofenceConfig()" class="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">Lưu khu vực</button></div>
+        </div>
+        <div id="attendance-map" class="h-96 w-full rounded-xl border border-slate-200"></div>
+        <p id="map-legend" class="text-xs text-slate-500">Chấm xanh: trong bán kính · Chấm đỏ: ngoài bán kính · Vòng tròn xanh: khu vực được phép.</p>
+      </section>
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4"><h2 class="font-bold">Chi tiết điểm danh</h2><span id="table-count" class="text-xs text-slate-500">0 dòng</span></div>
+        <div class="overflow-x-auto"><table class="min-w-full text-left text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Mã NV</th><th class="px-4 py-3">Họ tên</th><th class="px-4 py-3">Phòng ban</th><th class="px-4 py-3">Bộ phận</th><th class="px-4 py-3">Chức vụ</th><th class="px-4 py-3">Ngày</th><th class="px-4 py-3">Giờ vào</th><th class="px-4 py-3">Giờ ra</th><th class="px-4 py-3">Ảnh vào</th><th class="px-4 py-3">Ảnh ra</th><th class="px-4 py-3">Số giờ</th><th class="px-4 py-3">Vị trí GPS</th><th class="px-4 py-3">Trạng thái</th><th class="px-4 py-3">Thao tác</th></tr></thead>
+          <tbody id="table-body" class="divide-y divide-slate-100"><tr><td colspan="14" class="px-4 py-10 text-center text-slate-400">Chưa có dữ liệu</td></tr></tbody>
+        </table></div>
+        <div id="loading-spinner" class="hidden border-t border-slate-100 px-4 py-3 text-center text-sm text-blue-600"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang tải dữ liệu...</div>
+      </section>
+      <p class="text-xs text-slate-500">Lưu ý: ngưỡng tính đi trễ được cấu hình trong Code.gs tại SHIFT_START_TIME.</p>
+    </main>
+  </section>
+
+  <div id="image-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeImageModal()">
+    <div class="w-full max-w-xl rounded-xl bg-white p-4"><div class="mb-3 flex items-center justify-between"><h3 id="modal-title" class="font-semibold">Ảnh selfie</h3><button onclick="closeImageModal()" class="rounded px-3 py-1 text-xl" aria-label="Đóng">&times;</button></div><img id="modal-img" alt="Ảnh selfie điểm danh" class="mx-auto max-h-[75vh] max-w-full rounded-lg object-contain"></div>
+  </div>
+
+  <div id="cancel-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeCancel()">
+    <div class="w-full max-w-md rounded-xl bg-white p-5">
+      <div class="mb-2 flex items-center justify-between"><h3 class="font-semibold">Hủy điểm danh</h3><button onclick="closeCancel()" class="rounded px-3 py-1 text-xl" aria-label="Đóng">&times;</button></div>
+      <p id="cancel-info" class="mb-3 text-sm text-slate-600"></p>
+      <div class="mb-3 space-y-2 text-sm">
+        <label id="cancel-out-wrap" class="flex items-start gap-2"><input type="radio" name="cancel-kind" value="out" class="mt-1"><span>Chỉ hủy <b>lượt ra</b> (nhân viên chụp lại và ra ca lại)</span></label>
+        <label class="flex items-start gap-2"><input type="radio" name="cancel-kind" value="all" class="mt-1"><span>Hủy <b>cả ca</b> (xóa dòng, nhân viên vào ca lại từ đầu)</span></label>
+      </div>
+      <label class="block text-sm font-medium">Lý do hủy<input id="cancel-reason" maxlength="200" placeholder="Ví dụ: chụp nhầm ảnh" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+      <p id="cancel-error" class="mt-2 hidden text-sm text-red-600"></p>
+      <div class="mt-4 flex justify-end gap-2"><button onclick="closeCancel()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Đóng</button><button id="cancel-submit" onclick="submitCancel()" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Xác nhận hủy</button></div>
+      <p class="mt-3 text-xs text-slate-500">Bản ghi gốc được lưu trong sheet DaHuy để đối chiếu.</p>
+    </div>
+  </div>
+
+<script>
+'use strict';
+let masterData = [];
+let adminToken = sessionStorage.getItem('adminToken') || '';
+const $ = id => document.getElementById(id);
+const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function todayLocal(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+window.addEventListener('load',()=>{$('filter-date').value=todayLocal();if(adminToken){showDashboard();loadDashboardData();loadGeofenceConfig();}});
+$('login-form').addEventListener('submit',e=>{e.preventDefault();handleLogin();});
+function showDashboard(){$('login-container').classList.add('hidden');$('dashboard-container').classList.remove('hidden');}
+function showLogin(){$('dashboard-container').classList.add('hidden');$('login-container').classList.remove('hidden');}
+function handleLogin(){
+ const user=$('username').value.trim(),pass=$('password').value,btn=$('btn-login'),err=$('login-error');
+ err.classList.add('hidden');btn.disabled=true;btn.textContent='Đang xác thực...';
+ AttendanceAPI.post('checkAdminLogin',{username:user,password:pass}).then(res=>{
+  btn.disabled=false;btn.textContent='Đăng nhập';
+  if(res&&res.success){adminToken=res.token;sessionStorage.setItem('adminToken',adminToken);showDashboard();loadDashboardData();loadGeofenceConfig();}
+  else{err.textContent=(res&&res.message)||'Đăng nhập không thành công.';err.classList.remove('hidden');}
+ }).catch(e=>{btn.disabled=false;btn.textContent='Đăng nhập';err.textContent='Lỗi kết nối: '+e.message;err.classList.remove('hidden');});
+}
+function handleLogout(){const token=adminToken;adminToken='';sessionStorage.removeItem('adminToken');AttendanceAPI.post('logoutAdmin',{token}).catch(()=>{});showLogin();}
+var dashBusy=false;
+function loadDashboardData(silent){
+ if(!adminToken||dashBusy)return;dashBusy=true;const spinner=$('loading-spinner'),err=$('page-error');if(!silent)spinner.classList.remove('hidden');err.classList.add('hidden');
+ AttendanceAPI.post('getAdminDashboardData',{token:adminToken,date:$('filter-date').value}).then(res=>{
+  dashBusy=false;spinner.classList.add('hidden');
+  if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();err.textContent=(res&&res.message)||'Không tải được dữ liệu.';err.classList.remove('hidden');return;}
+  const s=res.summary||{};$('stat-total').textContent=s.totalEmployees||0;$('stat-present').textContent=s.totalCheckedIn||0;$('stat-late').textContent=s.totalLate||0;$('stat-absent').textContent=s.totalAbsent||0;
+  masterData=Array.isArray(res.detailRecords)?res.detailRecords:[];applyFiltersAndSearch();renderAttendanceMap(!!silent);$('last-update').textContent='· Cập nhật '+new Date().toLocaleTimeString('vi-VN');
+ }).catch(e=>{dashBusy=false;spinner.classList.add('hidden');err.textContent='Lỗi máy chủ: '+e.message;err.classList.remove('hidden');});
+}
+let map=null,markersLayer=null,fenceLayer=null,geofence={lat:null,lng:null,radius:100,enabled:false};
+function initAttendanceMap(){
+ if(map)return;
+ map=L.map('attendance-map').setView([10.98,106.65],13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ markersLayer=L.layerGroup().addTo(map);fenceLayer=L.layerGroup().addTo(map);
+}
+function loadGeofenceConfig(){
+ AttendanceAPI.get('getPublicConfig').then(r=>{
+  if(r&&r.geofence){geofence=r.geofence;$('geo-lat').value=geofence.lat==null?'':geofence.lat;$('geo-lng').value=geofence.lng==null?'':geofence.lng;$('geo-radius').value=100;updateGeoStatus();renderAttendanceMap();}
+ }).catch(e=>{$('geo-status').textContent='Không tải được cấu hình';});
+}
+function updateGeoStatus(){
+ const el=$('geo-status');if(geofence.enabled){el.textContent='Đang áp dụng · '+geofence.radius+' m';el.className='rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700';}
+ else{el.textContent='Chưa cấu hình khu vực';el.className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700';}
+}
+function captureAdminLocation(){
+ if(!navigator.geolocation){alert('Trình duyệt không hỗ trợ GPS.');return;}
+ navigator.geolocation.getCurrentPosition(p=>{$('geo-lat').value=p.coords.latitude.toFixed(7);$('geo-lng').value=p.coords.longitude.toFixed(7);},e=>alert('Không lấy được vị trí: '+e.message),{enableHighAccuracy:true,timeout:20000});
+}
+function saveGeofenceConfig(){
+ const lat=Number($('geo-lat').value),lng=Number($('geo-lng').value),radius=100;
+ AttendanceAPI.post('saveGeofence',{token:adminToken,lat,lng,radius}).then(r=>{
+  if(!r||!r.success){alert((r&&r.message)||'Không lưu được.');return;}
+  geofence=r.geofence;updateGeoStatus();renderAttendanceMap();alert(r.message);
+ }).catch(e=>alert(e.message));
+}
+function renderAttendanceMap(keepView){
+ if(!$('attendance-map'))return;initAttendanceMap();markersLayer.clearLayers();fenceLayer.clearLayers();
+ const pts=[];
+ if(geofence.enabled){
+  const center=[geofence.lat,geofence.lng];L.circle(center,{radius:geofence.radius,color:'#2563eb',fillColor:'#60a5fa',fillOpacity:.12,weight:2}).addTo(fenceLayer);
+  L.marker(center).addTo(fenceLayer).bindPopup('Tâm khu vực điểm danh');
+  pts.push(center);
+ }
+ masterData.forEach(r=>{
+  if(r.lat==null||r.lng==null||!isFinite(Number(r.lat))||!isFinite(Number(r.lng)))return;
+  const ll=[Number(r.lat),Number(r.lng)],inside=geofence.enabled&&Number(r.distance)<=Number(geofence.radius);
+  const color=inside?'#16a34a':'#dc2626';
+  L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:.95}).addTo(markersLayer)
+   .bindPopup('<b>'+esc(r.name)+' ('+esc(r.id)+')</b><br>'+esc(r.timeIn)+' · GPS ±'+esc(r.accuracy||'?')+' m<br>Cách tâm: '+esc(r.distance||'?')+' m');
+  pts.push(ll);
+ });
+ if(pts.length&&!keepView)map.fitBounds(pts,{padding:[30,30],maxZoom:17});
+}
+function focusAttendancePoint(lat,lng){initAttendanceMap();map.setView([lat,lng],18);setTimeout(()=>map.invalidateSize(),100);}
+function statusBase(item){if(item.status==='Vắng mặt')return 'Vắng mặt';if(String(item.status).includes('Đi trễ'))return 'Đi trễ';return 'Đúng giờ';}
+function applyFiltersAndSearch(){const q=$('search-input').value.toLocaleLowerCase('vi').trim(),f=$('filter-status').value;const rows=masterData.filter(x=>{const hay=[x.id,x.name,x.dept,x.bophan,x.chucvu].join(' ').toLocaleLowerCase('vi');const matchText=hay.includes(q);const matchStatus=f==='ALL'||(f==='Cảnh báo'?!!x.warning:statusBase(x)===f);return matchText&&matchStatus;});$('table-count').textContent=rows.length+' dòng';if(!rows.length){$('table-body').innerHTML='<tr><td colspan="14" class="px-4 py-10 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>';return;}$('table-body').innerHTML=rows.map(r=>{const status=statusBase(r),cls=status==='Vắng mặt'?'bg-rose-50 text-rose-700':status==='Đi trễ'?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700';const photo=(id,url,label)=>(id||url)?`<button type="button" class="photo-link text-blue-600 underline" data-id="${esc(id||'')}" data-url="${esc(url||'')}" data-name="${esc(r.name+' - '+label)}">Xem ảnh</button>`:'<span class="text-slate-300">—</span>';return `<tr class="hover:bg-slate-50"><td class="whitespace-nowrap px-4 py-3 font-medium">${esc(r.id)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.name)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.dept)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.bophan)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.chucvu)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.date)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.timeIn)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.timeOut)}</td><td class="px-4 py-3">${photo(r.photoInId,r.photoIn,'Ảnh vào')}</td><td class="px-4 py-3">${photo(r.photoOutId,r.photoOut,'Ảnh ra')}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.hours)}</td><td class="whitespace-nowrap px-4 py-3">${(r.latIn!=null||r.latOut!=null)?`<div>${r.latIn!=null?`<button class="text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latIn)},${Number(r.lngIn)})">Vào: ${esc(r.distanceIn||'?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyIn||'?')} m</div>`:''}${r.latOut!=null?`<button class="mt-1 text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latOut)},${Number(r.lngOut)})">Ra: ${esc(r.distanceOut||'?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyOut||'?')} m</div>`:''}</div>`:'—'}</td><td class="whitespace-nowrap px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${cls}">${esc(r.status)}</span>${r.warning?`<p class="mt-1 max-w-xs text-xs text-amber-700" title="${esc(r.warning)}">${esc(r.warning)}</p>`:''}</td><td class="whitespace-nowrap px-4 py-3">${r.row?`<button type="button" class="cancel-link text-rose-600 underline" data-row="${r.row}">Hủy</button>`:'<span class="text-slate-300">—</span>'}</td></tr>`;}).join('');}
+$('table-body').addEventListener('click',e=>{const b=e.target.closest('.photo-link');if(b)openImageModal(b.dataset.id,b.dataset.url,b.dataset.name);});
+function openImageModal(fileId,fallbackUrl,name){
+ $('modal-title').textContent=name;$('modal-img').src='';$('image-modal').classList.remove('hidden');$('image-modal').classList.add('flex');
+ if(fileId){$('modal-img').alt='Đang tải ảnh...';AttendanceAPI.post('getPhoto',{token:adminToken,fileId:fileId}).then(r=>{if(r&&r.success)$('modal-img').src=r.dataUrl;else alert((r&&r.message)||'Không tải được ảnh.');}).catch(e=>alert(e.message));}
+ else if(fallbackUrl){$('modal-img').src=fallbackUrl;}
+}
+function closeImageModal(){$('image-modal').classList.add('hidden');$('image-modal').classList.remove('flex');$('modal-img').src='';}
+function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}
+function exportToExcel(){const q=$('search-input').value.toLocaleLowerCase('vi').trim(),f=$('filter-status').value;const rows=masterData.filter(x=>[x.id,x.name,x.dept,x.bophan,x.chucvu].join(' ').toLocaleLowerCase('vi').includes(q)&&(f==='ALL'||(f==='Cảnh báo'?!!x.warning:statusBase(x)===f)));if(!rows.length){alert('Không có dữ liệu để xuất.');return;}const header=['Mã nhân viên','Họ tên','Phòng ban','Bộ phận','Chức vụ','Ngày','Giờ vào','Giờ ra','Số giờ','Trạng thái','Cảnh báo','Ảnh vào','Ảnh ra','Vĩ độ','Kinh độ','Sai số GPS','Khoảng cách GPS'];const lines=[header,...rows.map(r=>[r.id,r.name,r.dept,r.bophan,r.chucvu,r.date,r.timeIn,r.timeOut,r.hours,r.status,r.warning,r.photoIn,r.photoOut,r.lat,r.lng,r.accuracy,r.distance])].map(row=>row.map(csvCell).join(','));const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='BaoCao_DiemDanh_'+$('filter-date').value+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+</script>
+<script>
+/* Ảnh thu nhỏ trong bảng: tải theo lô khi cuộn tới, bấm vào ảnh để xem ảnh lớn */
+const thumbCache = new Map();
+let thumbQueue = [], thumbTimer = null, thumbBusy = false;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const thumbObserver = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    const img = en.target; thumbObserver.unobserve(img);
+    const id = img.dataset.thumb;
+    if (thumbCache.has(id)) { img.src = thumbCache.get(id); return; }
+    if (!thumbQueue.includes(id)) thumbQueue.push(id);
+    clearTimeout(thumbTimer); thumbTimer = setTimeout(flushThumbs, 150);
+  });
+}, {rootMargin: '200px'});
+async function flushThumbs() {
+  if (thumbBusy) return;
+  thumbBusy = true;
+  while (thumbQueue.length) {
+    const batch = thumbQueue.splice(0, 6);
+    try {
+      const r = await AttendanceAPI.post('getThumbs', {token: adminToken, ids: batch});
+      if (r && r.success) batch.forEach(id => { if (r.thumbs[id]) thumbCache.set(id, r.thumbs[id]); });
+    } catch (e) {}
+    batch.forEach(id => document.querySelectorAll('img[data-thumb="' + id + '"]').forEach(img => {
+      if (thumbCache.has(id)) img.src = thumbCache.get(id);
+      else img.classList.remove('animate-pulse');
+    }));
+  }
+  thumbBusy = false;
+}
+function enhanceThumbs() {
+  document.querySelectorAll('#table-body .photo-link:not([data-enh])').forEach(b => {
+    b.dataset.enh = '1';
+    if (!b.dataset.id) return;
+    b.className = 'photo-link block';
+    b.innerHTML = '<img src="' + BLANK + '" data-thumb="' + b.dataset.id + '" alt="" class="h-16 w-16 animate-pulse rounded-lg border border-slate-200 bg-slate-100 object-cover">';
+    const img = b.firstChild;
+    img.addEventListener('load', () => { if (img.src !== BLANK) img.classList.remove('animate-pulse'); });
+    thumbObserver.observe(img);
+  });
+}
+new MutationObserver(enhanceThumbs).observe(document.getElementById('table-body'), {childList: true});
+enhanceThumbs();
+</script>
+<script>
+/* Tự làm mới dữ liệu: chỉ khi tab đang mở, đã đăng nhập và đang xem ngày hôm nay */
+const AUTO_REFRESH_MS = 30000; // 30 giây; đổi thành 15000 nếu muốn 15 giây
+function ddTodayStr(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function ddAutoRefresh(){
+  if(document.hidden||!adminToken||$('dashboard-container').classList.contains('hidden'))return;
+  const d=$('filter-date').value;if(d&&d!==ddTodayStr())return;
+  loadDashboardData(true);
+}
+setInterval(ddAutoRefresh, AUTO_REFRESH_MS);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ddAutoRefresh();});
+</script>
+<script>
+/* Admin hủy điểm danh */
+let cancelTarget=null;
+function openCancel(row){
+  const r=masterData.find(x=>x.row===row);if(!r)return;
+  cancelTarget=r;const hasOut=!!r.timeOut&&r.timeOut!=='--:--';
+  $('cancel-info').textContent=r.name+' ('+r.id+') · '+r.date+' · vào '+r.timeIn+(hasOut?' · ra '+r.timeOut:' · chưa ra ca');
+  $('cancel-out-wrap').classList.toggle('hidden',!hasOut);
+  document.querySelector('input[name=cancel-kind][value='+(hasOut?'out':'all')+']').checked=true;
+  $('cancel-reason').value='';$('cancel-error').classList.add('hidden');$('cancel-submit').disabled=false;
+  const m=$('cancel-modal');m.classList.remove('hidden');m.classList.add('flex');$('cancel-reason').focus();
+}
+function closeCancel(){const m=$('cancel-modal');m.classList.add('hidden');m.classList.remove('flex');cancelTarget=null;}
+function submitCancel(){
+  if(!cancelTarget)return;
+  const reason=$('cancel-reason').value.trim(),err=$('cancel-error');
+  if(reason.length<3){err.textContent='Hãy nhập lý do hủy.';err.classList.remove('hidden');return;}
+  const kind=document.querySelector('input[name=cancel-kind]:checked').value,t=cancelTarget,btn=$('cancel-submit');
+  btn.disabled=true;err.classList.add('hidden');
+  AttendanceAPI.post('cancelAttendance',{token:adminToken,row:t.row,code:t.id,date:t.date,timeIn:t.timeIn,kind:kind,reason:reason}).then(res=>{
+    if(res&&res.success){closeCancel();const w=setInterval(()=>{if(!dashBusy){clearInterval(w);loadDashboardData(true);}},300);}
+    else{btn.disabled=false;err.textContent=(res&&res.message)||'Không hủy được.';err.classList.remove('hidden');}
+  }).catch(e=>{btn.disabled=false;err.textContent='Lỗi kết nối: '+e.message;err.classList.remove('hidden');});
+}
+$('table-body').addEventListener('click',e=>{const b=e.target.closest('.cancel-link');if(b)openCancel(Number(b.dataset.row));});
+</script>
+</body>
+</html>

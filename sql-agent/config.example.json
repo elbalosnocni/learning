@@ -1,0 +1,21 @@
+{
+  "script_url": "https://script.google.com/macros/s/THAY_BANG_ID_WEB_APP/exec",
+  "secret": "THAY_BANG_KHOA_TU_setupSqlPull",
+
+  "pmcc_config_txt": "C:/PMCC/Config.txt",
+  "sql": { "server": "", "database": "", "user": "", "password": "", "port": 1433 },
+
+  "target": {
+    "table": "TC3",
+    "emp_col": "EmpID",
+    "time_col": "CheckTime",
+    "attno_col": "AttNo",
+    "attno_value": 99,
+    "extra_columns": {}
+  },
+
+  "cancel_mode": "mark_deleted",
+  "deleted_attno": -1000,
+  "poll_seconds": 60,
+  "batch": 50
+}
