@@ -16,7 +16,7 @@ PMCC dùng `EmpID` = **Machamcong** (cột F sheet `NhanVien`), không phải M�
 ## Cài đặt
 **1. Apps Script**: dán `Code.gs` mới → chạy `setupSqlPull()` một lần (cấp quyền) → mở *Nhật ký thực thi* copy dòng `SECRET cho agent` → **Triển khai → Quản lý bản triển khai → Phiên bản mới**.
 
-**2. Máy trong LAN**: cài Python 3.8+ → `pip install pymssql` → chép thư mục `sql-agent` → đổi `config.example.json` thành `config.json`, điền `script_url` (URL `/exec`, như trong `config.js`) và `secret`. `pmcc_config_txt` trỏ tới `Config.txt` của PMCC để agent tự đọc server/database/tài khoản SQL (không chép mật khẩu sang file khác). Đọc sai thì điền tay mục `sql`.
+**2. Máy trong LAN**: cài Python 3.8+ → `pip install pymssql` → chép thư mục `sql-agent` → đổi `config.example.json` thành `config.json`, điền `script_url` (URL `/exec`, như trong `config.js`) và `secret`. `sql.database` đã được đặt sẵn là `TGVNLWW` theo xác nhận. Điền chính xác `server`, `user`, `password` và `port` trong mục `sql` của `config.json`; không dựa vào cách đoán vị trí dòng trong `Config.txt`. `pmcc_config_txt` có thể để trống. Không đưa `config.json` lên GitHub.
 
 ## Thử theo thứ tự (đừng bỏ bước)
 1. **Sao lưu database** của PMCC.
@@ -30,7 +30,7 @@ PMCC dùng `EmpID` = **Machamcong** (cột F sheet `NhanVien`), không phải M�
 
 ## Cách agent ghi (suy ra từ DLL của PMCC, hãy xác nhận ở bước 3 và 6)
 - Mỗi lượt VÀO/RA là một dòng `TC3(EmpID, CheckTime, AttNo)`, giờ theo +07:00. PMCC tự xác định vào/ra theo ca. Câu lệnh `IF NOT EXISTS ... INSERT` nên gửi lại không bị trùng.
-- Hủy điểm danh: đặt `AttNo = -1000` cho đúng dòng, giống cách PMCC tự "xóa" dòng log (`cancel_mode: mark_deleted`). Có thể đổi `delete` hoặc `ignore`.
+- Hủy điểm danh: đặt `AttNo = -1000` cho đúng dòng, giống cách PMCC tự "xóa" dòng log (`cancel_mode: mark_deleted`). Bản vá xử lý cả trường hợp `AttNo IS NULL` (SQL Server không coi `NULL <> -1000` là TRUE). Có thể đổi `delete` hoặc `ignore`.
 - Trạng thái trong `HangDoiSQL`: `PENDING` chờ, `SENT` đã ghi, `THIEU_AC` thiếu Machamcong, `FAILED` lỗi quá 20 lần (xem cột lỗi, sửa rồi chạy `retrySqlFailed()`).
 - Agent chỉ nhận mã AC, giờ và loại sự kiện. Không nhận ảnh hay GPS.
 

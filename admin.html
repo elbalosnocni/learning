@@ -65,6 +65,43 @@
         <div id="attendance-map" class="h-96 w-full rounded-xl border border-slate-200"></div>
         <p id="map-legend" class="text-xs text-slate-500">Chấm xanh: trong bán kính · Chấm đỏ: ngoài bán kính · Vòng tròn xanh: khu vực được phép.</p>
       </section>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3" id="pmcc-card">
+        <div><h2 class="font-bold">Xuất log cho phần mềm chấm công (PMCC)</h2><p class="text-xs text-slate-500">Tạo script SQL để dán vào SSMS. Log QR được ghi vào bảng TC3 với Số máy riêng. Chạy lại nhiều lần không bị trùng, nên cứ chọn từ 2 ngày trước đến hôm nay.</p></div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label class="text-sm font-medium">Từ ngày<input type="date" id="pmcc-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <label class="text-sm font-medium">Đến ngày<input type="date" id="pmcc-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <label class="text-sm font-medium">Số máy (AttNo)<input type="number" id="pmcc-somay" value="99" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="pmcc-skipwarn" class="h-4 w-4"> Bỏ các lượt có cảnh báo</label>
+          <div class="flex items-end"><button id="pmcc-btn" onclick="buildPmccScript()" class="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Tạo script SQL</button></div>
+        </div>
+        <div id="pmcc-msg" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"></div>
+        <div id="pmcc-out" class="hidden space-y-2">
+          <div class="flex flex-wrap gap-2"><button onclick="copyPmccSql()" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Sao chép script</button><button onclick="downloadPmccSql()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Tải file .sql</button><span id="pmcc-copied" class="self-center text-sm text-emerald-700"></span></div>
+          <textarea id="pmcc-text" readonly rows="10" class="w-full rounded-lg border border-slate-300 p-2 font-mono text-xs"></textarea>
+        </div>
+      </section>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3" id="admin-tools-card">
+        <div><h2 class="font-bold">Công cụ Admin: ATTLOG.DAT & bốc thăm may mắn</h2><p class="text-xs text-slate-500">Xuất log vào/ra từ Google Sheets để thử nhập thủ công PMCC/Ronald Jack; hoặc lấy danh sách nhân viên có mặt để bốc thăm.</p></div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label class="text-sm font-medium">Từ ngày<input type="date" id="dat-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <label class="text-sm font-medium">Đến ngày<input type="date" id="dat-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+          <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="dat-skipwarn" class="h-4 w-4"> Bỏ lượt có cảnh báo</label>
+          <div class="flex items-end"><button id="dat-btn" onclick="downloadAttlogDat()" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white">Xuất attlog.dat</button></div>
+        </div>
+        <p class="text-xs text-amber-700">Lưu ý: định dạng mặc định 5 cột phân cách TAB: PIN, DateTime, Status (0 vào / 1 ra), Verify=1, WorkCode=0. Ronald Jack/PMCC có nhiều phiên bản nhập khác nhau; hãy thử với 1–2 nhân viên trên bản sao dữ liệu trước khi nhập hàng loạt.</p>
+        <div id="dat-msg" class="hidden rounded-lg border p-3 text-sm"></div>
+        <div class="border-t pt-3 space-y-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="text-sm font-medium">Ngày bốc thăm<input type="date" id="draw-date" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2"></label>
+            <label class="text-sm"><span class="block mb-1">Danh sách tham gia</span><select id="draw-mode" class="rounded-lg border border-slate-300 px-3 py-2"><option value="onsite">Đang có mặt (đã vào, chưa ra)</option><option value="attended">Đã từng điểm danh vào trong ngày</option></select></label>
+            <button onclick="loadDrawPeople()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Tải danh sách</button>
+            <button onclick="drawLuckyWinner()" class="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white">Bốc thăm 1 người</button>
+          </div>
+          <div id="draw-msg" class="text-sm text-slate-600">Chưa tải danh sách.</div>
+          <div id="draw-winner" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 text-center"><div class="text-xs uppercase tracking-wide text-amber-700">Người may mắn</div><div id="draw-winner-name" class="mt-1 text-2xl font-bold"></div><div id="draw-winner-code" class="text-sm text-slate-600"></div></div>
+          <div id="draw-list" class="max-h-48 overflow-auto text-sm"></div>
+        </div>
+      </section>
       <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4"><h2 class="font-bold">Chi tiết điểm danh</h2><span id="table-count" class="text-xs text-slate-500">0 dòng</span></div>
         <div class="overflow-x-auto"><table class="min-w-full text-left text-sm">
@@ -117,6 +154,103 @@ function handleLogin(){
  }).catch(e=>{btn.disabled=false;btn.textContent='Đăng nhập';err.textContent='Lỗi kết nối: '+e.message;err.classList.remove('hidden');});
 }
 function handleLogout(){const token=adminToken;adminToken='';sessionStorage.removeItem('adminToken');AttendanceAPI.post('logoutAdmin',{token}).catch(()=>{});showLogin();}
+
+/*PMCC_BUILD_START*/
+function buildPmccSql(res,somay){
+ const q=s=>String(s).replace(/'/g,"''").replace(/[\r\n\t]+/g,' ');
+ const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o;};
+ const d=new Date(),p2=n=>String(n).padStart(2,'0');
+ const stamp=p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+ const P=res.punches||[],X=res.cancels||[],L=[];
+ L.push('/* =====================================================================');
+ L.push('   LOG ĐIỂM DANH QR -> PMCC (bảng TC3, cột Số máy = '+somay+')');
+ L.push('   Khoảng ngày: '+res.from+' đến '+res.to+'   |   Tạo lúc: '+stamp);
+ L.push('   Gồm '+P.length+' lượt vào/ra và '+X.length+' lượt đã hủy.');
+ L.push('   CÁCH DÙNG: (1) Chạy nguyên script (F5) ở chế độ XEM TRƯỚC (@GHI = 0): không thay đổi dữ liệu.');
+ L.push('              (2) Xem bảng kết quả. Nếu đúng, đổi thành @GHI = 1 rồi chạy lại để GHI THẬT.');
+ L.push('   ===================================================================== */');
+ const miss=(res.noAc||[]);
+ if(miss.length){L.push('-- CHÚ Ý: '+miss.length+' mã NV chưa có Machamcong trong sheet NhanVien nên KHÔNG có trong script: '+miss.slice(0,40).map(x=>q(x.m)+' ('+x.n+' dòng)').join(', ')+(miss.length>40?' ...':''));}
+ const bad=(res.badAc||[]);
+ if(bad.length){L.push('-- CHÚ Ý: Machamcong không phải số nên KHÔNG có trong script: '+bad.slice(0,40).map(x=>q(x.m)+'='+q(x.ac)).join(', '));}
+ L.push('USE [TGVNLWW];','GO','SET NOCOUNT ON;','SET XACT_ABORT ON;');
+ L.push('DECLARE @GHI int = 0;        -- 0 = XEM TRƯỚC (không ghi gì) ; 1 = GHI THẬT');
+ L.push('DECLARE @SOMAY int = '+Number(somay)+';     -- giá trị cột AttNo (Số máy) đánh dấu log QR');
+ L.push("IF @SOMAY <= 0 BEGIN RAISERROR(N'@SOMAY phải là số dương (số âm PMCC dùng riêng).',16,1); RETURN; END");
+ L.push("IF OBJECT_ID('tempdb..#qr') IS NOT NULL DROP TABLE #qr;","IF OBJECT_ID('tempdb..#huy') IS NOT NULL DROP TABLE #huy;");
+ L.push('CREATE TABLE #qr  (EmpID int NOT NULL, CheckTime datetime NOT NULL, MaNV nvarchar(50) NULL, Loai varchar(3) NULL);');
+ L.push('CREATE TABLE #huy (EmpID int NOT NULL, CheckTime datetime NOT NULL);');
+ if(P.length){chunk(P,500).forEach(c=>{L.push('INSERT INTO #qr (EmpID, CheckTime, MaNV, Loai) VALUES');L.push(c.map(x=>"("+Number(x.a)+",'"+x.t+"',N'"+q(x.m)+"','"+(x.k==='OUT'?'OUT':'IN')+"')").join(',\r\n')+';');});}
+ else L.push('-- (không có lượt vào/ra nào trong khoảng ngày này)');
+ if(X.length){chunk(X,500).forEach(c=>{L.push('INSERT INTO #huy (EmpID, CheckTime) VALUES');L.push(c.map(x=>"("+Number(x.a)+",'"+x.t+"')").join(',\r\n')+';');});}
+ else L.push('-- (không có lượt hủy nào)');
+ L.push('','BEGIN TRAN;','DECLARE @tong int, @khongco int, @daghi int, @cosan int, @dahuy int;');
+ L.push('SELECT @tong = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) x;');
+ L.push('SELECT @khongco = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr q WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = q.EmpID)) x;');
+ L.push('-- Ghi log mới (bỏ qua mã không có trong Employees và lượt đã có sẵn trong TC3)');
+ L.push('INSERT INTO dbo.TC3 (EmpID, CheckTime, AttNo)','SELECT d.EmpID, d.CheckTime, @SOMAY','FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) d','WHERE EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = d.EmpID)','  AND NOT EXISTS (SELECT 1 FROM dbo.TC3 t WHERE t.EmpID = d.EmpID AND t.CheckTime = d.CheckTime);');
+ L.push('SET @daghi = @@ROWCOUNT;','SET @cosan = @tong - @khongco - @daghi;');
+ L.push('-- Lượt đã hủy: chỉ đánh dấu đã xóa (AttNo = -1000, giống cách PMCC tự xóa) với dòng do QR ghi, không đụng dòng của máy chấm công');
+ L.push('UPDATE t SET t.AttNo = -1000','FROM dbo.TC3 t INNER JOIN #huy h ON h.EmpID = t.EmpID AND h.CheckTime = t.CheckTime','WHERE t.AttNo = @SOMAY;','SET @dahuy = @@ROWCOUNT;');
+ L.push("SELECT CASE WHEN @GHI = 1 THEN N'ĐÃ GHI THẬT' ELSE N'XEM TRƯỚC (chưa ghi gì)' END AS [Chế độ], @tong AS [Tổng lượt QR trong script], @daghi AS [Ghi mới], @cosan AS [Đã có sẵn (bỏ qua)], @khongco AS [Mã AC không có trong Employees (bỏ qua)], @dahuy AS [Đánh dấu hủy];");
+ L.push("SELECT DISTINCT q.EmpID AS [Mã AC không có trong Employees], q.MaNV AS [Mã NV (sheet)] FROM #qr q WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = q.EmpID);");
+ L.push('IF @GHI = 1 COMMIT TRAN ELSE ROLLBACK TRAN;');
+ L.push("IF @GHI = 1 PRINT N'ĐÃ GHI THẬT vào TC3.' ELSE PRINT N'CHỈ XEM TRƯỚC: chưa ghi gì. Nếu kết quả đúng, đổi @GHI = 1 rồi chạy lại.';");
+ L.push('DROP TABLE #qr;','DROP TABLE #huy;');
+ return L.join('\r\n');
+}
+/*PMCC_BUILD_END*/
+let pmccSql='',pmccName='log_QR_PMCC.sql';
+window.addEventListener('load',()=>{const t=new Date(),f=new Date(t.getTime()-2*86400000),fmt=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');if($('pmcc-from')){$('pmcc-from').value=fmt(f);$('pmcc-to').value=fmt(t);}if($('dat-from')){$('dat-from').value=fmt(f);$('dat-to').value=fmt(t);$('draw-date').value=fmt(t);}});
+function pmccMsg(html,bad){const m=$('pmcc-msg');m.className='rounded-lg border p-3 text-sm '+(bad?'border-red-200 bg-red-50 text-red-700':'border-slate-200 bg-slate-50 text-slate-700');m.innerHTML=html;}
+function buildPmccScript(){
+ if(!adminToken)return;
+ const from=$('pmcc-from').value,to=$('pmcc-to').value,somay=parseInt($('pmcc-somay').value,10),btn=$('pmcc-btn');
+ if(!from||!to||from>to){pmccMsg('Hãy chọn khoảng ngày hợp lệ.',true);return;}
+ if(!(somay>0)){pmccMsg('Số máy phải là số dương (số âm PMCC dùng riêng).',true);return;}
+ btn.disabled=true;btn.textContent='Đang tạo...';$('pmcc-out').classList.add('hidden');pmccMsg('Đang lấy dữ liệu...');
+ AttendanceAPI.post('exportPmcc',{token:adminToken,from,to,skipWarned:$('pmcc-skipwarn').checked}).then(res=>{
+  btn.disabled=false;btn.textContent='Tạo script SQL';
+  if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();pmccMsg(esc((res&&res.message)||'Không xuất được dữ liệu.'),true);return;}
+  pmccSql=buildPmccSql(res,somay);pmccName='log_QR_PMCC_'+from+'_'+to+'.sql';
+  $('pmcc-text').value=pmccSql;$('pmcc-out').classList.remove('hidden');$('pmcc-copied').textContent='';
+  const parts=['<b>'+(res.punches||[]).length+'</b> lượt vào/ra, <b>'+(res.cancels||[]).length+'</b> lượt đã hủy (từ '+esc(res.from)+' đến '+esc(res.to)+').'];
+  if((res.noAc||[]).length)parts.push('<br>⚠ <b>'+res.noAc.length+'</b> mã NV chưa có Machamcong (cột F sheet NhanVien) nên bị bỏ: '+res.noAc.slice(0,15).map(x=>esc(x.m)).join(', ')+(res.noAc.length>15?' ...':''));
+  if((res.badAc||[]).length)parts.push('<br>⚠ <b>'+res.badAc.length+'</b> mã có Machamcong không phải số: '+res.badAc.slice(0,10).map(x=>esc(x.m)+'='+esc(x.ac)).join(', '));
+  if(res.warned)parts.push('<br>'+(res.skippedWarned?('Đã bỏ <b>'+res.skippedWarned+'</b> dòng có cảnh báo.'):('Có <b>'+res.warned+'</b> dòng đang có cảnh báo vẫn được xuất; hãy xem lại trong bảng bên dưới nếu cần.')));
+  pmccMsg(parts.join(''));
+ }).catch(e=>{btn.disabled=false;btn.textContent='Tạo script SQL';pmccMsg('Lỗi kết nối: '+esc(e.message),true);});
+}
+function copyPmccSql(){
+ const ta=$('pmcc-text'),done=()=>{$('pmcc-copied').textContent='Đã sao chép. Dán vào SSMS (Ctrl+V).';};
+ if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(pmccSql).then(done).catch(()=>{ta.select();document.execCommand('copy');done();});}
+ else{ta.select();document.execCommand('copy');done();}
+}
+function downloadPmccSql(){
+ const blob=new Blob(['\uFEFF'+pmccSql],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=pmccName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+let drawPeople=[];
+function datMsg(html,bad){const el=$('dat-msg');el.className='rounded-lg border p-3 text-sm '+(bad?'border-red-200 bg-red-50 text-red-700':'border-slate-200 bg-slate-50 text-slate-700');el.innerHTML=html;}
+function downloadAttlogDat(){
+ if(!adminToken)return;const from=$('dat-from').value,to=$('dat-to').value,btn=$('dat-btn');
+ if(!from||!to||from>to){datMsg('Hãy chọn khoảng ngày hợp lệ.',true);return;}
+ btn.disabled=true;btn.textContent='Đang tạo...';datMsg('Đang lấy dữ liệu điểm danh...');
+ AttendanceAPI.post('exportAttlogDat',{token:adminToken,from,to,skipWarned:$('dat-skipwarn').checked}).then(res=>{
+  btn.disabled=false;btn.textContent='Xuất attlog.dat';if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();datMsg(esc((res&&res.message)||'Không xuất được file.'),true);return;}
+  const lines=(res.records||[]).map(x=>[x.ac,x.datetime,x.status,1,0].join('\t'));
+  const blob=new Blob([lines.join('\r\n')+(lines.length?'\r\n':'')],{type:'text/plain;charset=ascii'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='attlog.dat';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  let msg='<b>'+lines.length+'</b> lượt log đã xuất. Định dạng: PIN / DateTime / Status / Verify / WorkCode.';
+  if((res.missing||[]).length)msg+='<br>Thiếu Mã chấm công: '+res.missing.map(x=>esc(x.code)).join(', ');
+  if((res.invalid||[]).length)msg+='<br>Mã chấm công không hợp lệ: '+res.invalid.map(x=>esc(x.code)+'='+esc(x.ac)).join(', ');
+  if(res.warned)msg+='<br>Có '+res.warned+' lượt có cảnh báo'+(res.skippedWarned?' (đã bỏ '+res.skippedWarned+')':' (đã xuất, cần rà soát)')+'.';
+  datMsg(msg);
+ }).catch(e=>{btn.disabled=false;btn.textContent='Xuất attlog.dat';datMsg('Lỗi kết nối: '+esc(e.message),true);});
+}
+function loadDrawPeople(){const date=$('draw-date').value,mode=$('draw-mode').value;if(!date){$('draw-msg').textContent='Chọn ngày bốc thăm.';return;}$('draw-msg').textContent='Đang tải...';$('draw-winner').classList.add('hidden');
+ AttendanceAPI.post('getPresentEmployees',{token:adminToken,date,mode}).then(res=>{if(!res||!res.success){$('draw-msg').textContent=(res&&res.message)||'Không tải được danh sách.';return;}drawPeople=res.people||[];$('draw-msg').textContent='Có '+drawPeople.length+' người đủ điều kiện.';$('draw-list').innerHTML=drawPeople.length?'<ol class="list-decimal pl-6">'+drawPeople.map(x=>'<li>'+esc(x.code)+' — '+esc(x.name)+' ('+esc(x.inTime)+(x.outTime?' → '+esc(x.outTime):' — đang có mặt')+')</li>').join('')+'</ol>':'Không có nhân viên phù hợp.';}).catch(e=>$('draw-msg').textContent='Lỗi: '+e.message);}
+function drawLuckyWinner(){if(!drawPeople.length){$('draw-msg').textContent='Chưa có danh sách. Hãy tải danh sách trước.';return;}const winner=drawPeople[Math.floor(Math.random()*drawPeople.length)];$('draw-winner-name').textContent=winner.name||winner.code;$('draw-winner-code').textContent='Mã NV: '+winner.code+' · Vào: '+winner.inTime+(winner.outTime?' · Ra: '+winner.outTime:' · Đang có mặt');$('draw-winner').classList.remove('hidden');}
+
 var dashBusy=false;
 function loadDashboardData(silent){
  if(!adminToken||dashBusy)return;dashBusy=true;const spinner=$('loading-spinner'),err=$('page-error');if(!silent)spinner.classList.remove('hidden');err.classList.add('hidden');

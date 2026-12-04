@@ -90,6 +90,9 @@ function doPost(e) {
     else if (action === 'getThumbs') result = getThumbs(d.token, d.ids);
     else if (action === 'cancelAttendance') result = cancelAttendance(d);
     else if (action === 'saveGeofence') result = saveGeofence(d.token, d.lat, d.lng, d.radius);
+    else if (action === 'exportPmcc') result = exportPmcc(d.token, d.from, d.to, d.skipWarned);
+    else if (action === 'exportAttlogDat') result = exportAttlogDat_(d.token, d.from, d.to, d.skipWarned);
+    else if (action === 'getPresentEmployees') result = getPresentEmployees_(d.token, d.date, d.mode);
     else result = {success:false, ok:false, message:'API action không hợp lệ.'};
     
     // Trả về HTML chứa script postMessage an toàn
@@ -735,17 +738,8 @@ if (mm === 60) { hh += 1; mm = 0; }
 return { ok: true, name: name, message: 'Đã ra ca lúc ' + nowTxt + '. Hôm nay bạn làm ' + hh + ' giờ ' + mm + ' phút.' };
 }
 if (open && openHours > MAX_SHIFT_HOURS) addWarn_(sh, prevRow, 'Quên điểm danh ra ca');
-warns.unshift('Thiếu giờ vào');
-sh.appendRow([now,code,name,'',now,'','','',warns.join('; '),'',device,lat,lng,accuracy,distance,'','','','',lat,lng,accuracy,distance]);
-var r2 = sh.getLastRow();
-sh.getRange(r2, C.DATE).setNumberFormat('dd/MM/yyyy');
-sh.getRange(r2, C.IN).setNumberFormat('dd/MM/yyyy HH:mm:ss');
-sh.getRange(r2, C.OUT).setNumberFormat('dd/MM/yyyy HH:mm:ss');
-sh.getRange(r2, C.HOURS).setFormula(hoursFormula_(r2)).setNumberFormat('0.00');
-sh.getRange(r2, C.PHOTO_OUT).setFormula(link);
-sh.getRange(r2, 1, 1, HEADERS.length).setBackground('#fde8dc');
-sqlEnqueueCheckin_('OUT', now, fmt_(now, 'yyyy-MM-dd'), code, name, device, pfile.getId(), url, lat, lng, accuracy, distance, warns);
-return { ok: true, name: name, message: 'Đã ghi giờ ra lúc ' + nowTxt + '. Hệ thống không thấy giờ vào của bạn nên quản lý sẽ kiểm tra.' };
+// Không cho phép ghi OUT độc lập: yêu cầu nhân viên thực hiện VÀO CA trước.
+return { ok: false, name: name, message: 'Không tìm thấy lượt vào ca hợp lệ. Vui lòng chọn VÀO CA trước khi chọn RA CA.' };
 } finally {
 lock.releaseLock();
 }
@@ -1011,6 +1005,121 @@ if (st[j][0] === 'SENT' && isDate_(st[j][3]) && st[j][3].getTime() < cutoff) { s
 }
 return { ok: true, updated: updated };
 }
+// =====================================================================
+// XUẤT LOG CHO PMCC (không cần cài gì): admin chọn khoảng ngày trên trang admin, trang tạo script SQL để dán vào SSMS.
+// Trả về các lượt vào/ra (từ sheet ChamCong) và các lượt đã bị hủy (từ sheet DaHuy), kèm Mã AC tra từ NhanVien (Mã NV -> Machamcong).
+// =====================================================================
+function exportPmcc(token, from, to, skipWarned) {
+if (!isAdminTokenValid_(token)) return { success: false, message: 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.' };
+from = String(from || ''); to = String(to || '');
+if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return { success: false, message: 'Khoảng ngày không hợp lệ.' };
+if ((new Date(to) - new Date(from)) / 86400000 > 62) return { success: false, message: 'Chỉ xuất tối đa 62 ngày mỗi lần.' };
+var acMap = staffAcMap_();
+var punches = [], cancels = [], seen = {}, noAc = {}, badAc = {}, warned = 0, skipped = 0;
+function acOf(code, bucket) {
+var ac = acMap[String(code).trim().toUpperCase()] || '';
+if (!ac) { if (bucket) noAc[code] = (noAc[code] || 0) + 1; return ''; }
+if (!/^\d{1,9}$/.test(ac)) { if (bucket) badAc[code] = ac; return ''; }
+return ac;
+}
+function workDay(dateCell, inCell) {
+if (isDate_(dateCell)) return fmt_(dateCell, 'yyyy-MM-dd');
+return isDate_(inCell) ? fmt_(inCell, 'yyyy-MM-dd') : '';
+}
+var sh = getLogSheet_(), last = sh.getLastRow();
+if (last >= 2) {
+var rows = sh.getRange(2, 1, last - 1, C.WARN).getValues();
+rows.forEach(function (r) {
+var code = String(r[C.CODE - 1] || '').trim();
+if (!code) return;
+var wd = workDay(r[C.DATE - 1], r[C.IN - 1]);
+if (!wd || wd < from || wd > to) return;
+var warn = String(r[C.WARN - 1] || '').trim();
+if (warn) { warned++; if (skipWarned) { skipped++; return; } }
+var ac = acOf(code, true);
+if (!ac) return;
+[['IN', r[C.IN - 1]], ['OUT', r[C.OUT - 1]]].forEach(function (e) {
+if (!isDate_(e[1])) return;
+var t = fmt_(e[1], 'yyyyMMdd HH:mm:ss'), key = ac + '|' + t;
+if (seen[key]) return;
+seen[key] = 1;
+punches.push({ m: code, a: ac, t: t, k: e[0] });
+});
+});
+}
+var csh = getCancelSheet_(), cl = csh.getLastRow(), cseen = {};
+if (cl >= 2) {
+var crows = csh.getRange(2, 1, cl - 1, 4 + C.OUT).getValues();   // 4 cột đầu + bản gốc dòng chấm công
+crows.forEach(function (r) {
+function cell(c) { return r[3 + c]; }
+var code = String(cell(C.CODE) || '').trim();
+if (!code) return;
+var wd = workDay(cell(C.DATE), cell(C.IN));
+if (!wd || wd < from || wd > to) return;
+var ac = acOf(code, false);
+if (!ac) return;
+var all = String(r[2] || '').indexOf('cả ca') >= 0;
+[all ? ['IN', cell(C.IN)] : null, ['OUT', cell(C.OUT)]].forEach(function (e) {
+if (!e || !isDate_(e[1])) return;
+var t = fmt_(e[1], 'yyyyMMdd HH:mm:ss'), key = ac + '|' + t;
+if (seen[key] || cseen[key]) return;   // lượt đang còn hiệu lực thì không hủy
+cseen[key] = 1;
+cancels.push({ m: code, a: ac, t: t });
+});
+});
+}
+return {
+success: true, from: from, to: to, punches: punches, cancels: cancels,
+noAc: Object.keys(noAc).map(function (k) { return { m: k, n: noAc[k] }; }),
+badAc: Object.keys(badAc).map(function (k) { return { m: k, ac: badAc[k] }; }),
+warned: warned, skippedWarned: skipped
+};
+}
+// =====================================================================
+// XUẤT ATTLOG.DAT VÀ DANH SÁCH NGƯỜI CÓ MẶT CHO ADMIN
+// Định dạng tương thích kiểu ZK/Ronald Jack phổ biến: PIN<TAB>YYYY-MM-DD HH:mm:ss<TAB>Status<TAB>Verify<TAB>WorkCode.
+// Status 0=IN, 1=OUT; Verify=1 (mã xác minh chung), WorkCode=0. Cần thử nhập trên đúng phiên bản PMCC/RJ trước khi dùng diện rộng.
+// =====================================================================
+function exportAttlogDat_(token, from, to, skipWarned) {
+  if (!isAdminTokenValid_(token)) return {success:false, message:'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.'};
+  from=String(from||''); to=String(to||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to) return {success:false,message:'Khoảng ngày không hợp lệ.'};
+  if((new Date(to)-new Date(from))/86400000>62) return {success:false,message:'Chỉ xuất tối đa 62 ngày mỗi lần.'};
+  var map=staffAcMap_(), sh=getLogSheet_(), last=sh.getLastRow(), records=[], missing={}, invalid={}, warned=0, skipped=0, seen={};
+  if(last>=2){
+    var rows=sh.getRange(2,1,last-1,HEADERS.length).getValues();
+    rows.forEach(function(r){
+      var code=String(r[C.CODE-1]||'').trim(); if(!code)return;
+      var day=isDate_(r[C.DATE-1])?fmt_(r[C.DATE-1],'yyyy-MM-dd'):(isDate_(r[C.IN-1])?fmt_(r[C.IN-1],'yyyy-MM-dd'): '');
+      if(!day||day<from||day>to)return;
+      var warn=String(r[C.WARN-1]||'').trim(); if(warn){warned++;if(skipWarned){skipped++;return;}}
+      var ac=String(map[code.toUpperCase()]||'').trim();
+      if(!ac){missing[code]=(missing[code]||0)+1;return;}
+      if(!/^\d{1,9}$/.test(ac)){invalid[code]=ac;return;}
+      [['IN',r[C.IN-1],0],['OUT',r[C.OUT-1],1]].forEach(function(e){
+        if(!isDate_(e[1]))return;
+        var dt=fmt_(e[1],'yyyy-MM-dd HH:mm:ss'), key=ac+'|'+dt;
+        if(seen[key])return; seen[key]=1;
+        records.push({ac:ac,datetime:dt,status:e[2],type:e[0],code:code});
+      });
+    });
+  }
+  records.sort(function(a,b){return a.datetime.localeCompare(b.datetime)||Number(a.ac)-Number(b.ac)||a.status-b.status;});
+  return {success:true,from:from,to:to,records:records,missing:Object.keys(missing).map(function(k){return {code:k,count:missing[k]};}),invalid:Object.keys(invalid).map(function(k){return {code:k,ac:invalid[k]};}),warned:warned,skippedWarned:skipped,format:'PIN\\tDateTime\\tStatus\\tVerify\\tWorkCode'};
+}
+function getPresentEmployees_(token,date,mode){
+  if(!isAdminTokenValid_(token))return {success:false,message:'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.'};
+  date=String(date||''); if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return {success:false,message:'Ngày không hợp lệ.'};
+  var sh=getLogSheet_(),last=sh.getLastRow(),by={},cancelled={};
+  // Lấy dữ liệu hủy để loại các lượt đã bị admin hủy khỏi danh sách bốc thăm.
+  var cs=getCancelSheet_(),cl=cs.getLastRow();
+  if(cl>=2){var cr=cs.getRange(2,1,cl-1,4+HEADERS.length).getValues();cr.forEach(function(r){var code=String(r[4+C.CODE-1]||'').trim().toUpperCase();var all=String(r[2]||'').toLowerCase().indexOf('cả ca')>=0;var tin=r[4+C.IN-1],tout=r[4+C.OUT-1];if(code){if(all&&isDate_(tin))cancelled[code+'|'+tin.getTime()]=1;if(isDate_(tout))cancelled[code+'|'+tout.getTime()]=1;}});}
+  if(last>=2){var rows=sh.getRange(2,1,last-1,HEADERS.length).getValues();rows.forEach(function(r){var code=String(r[C.CODE-1]||'').trim(),key=code.toUpperCase();if(!code)return;var day=isDate_(r[C.DATE-1])?fmt_(r[C.DATE-1],'yyyy-MM-dd'):(isDate_(r[C.IN-1])?fmt_(r[C.IN-1],'yyyy-MM-dd'):'');if(day!==date)return;var tin=r[C.IN-1],tout=r[C.OUT-1];if(isDate_(tin)&&!cancelled[key+'|'+tin.getTime()])by[key]={code:code,name:String(r[C.NAME-1]||''),inTime:fmt_(tin,'HH:mm:ss'),outTime:isDate_(tout)?fmt_(tout,'HH:mm:ss'):'',present:!isDate_(tout),lastTime:isDate_(tout)?fmt_(tout,'HH:mm:ss'):fmt_(tin,'HH:mm:ss')};});}
+  var people=Object.keys(by).map(function(k){return by[k];}).filter(function(x){return mode==='attended'||x.present;});
+  people.sort(function(a,b){return a.code.localeCompare(b.code,undefined,{numeric:true});});
+  return {success:true,date:date,mode:mode||'onsite',people:people};
+}
+
 // Đưa các sự kiện FAILED về PENDING để gửi lại (sau khi đã sửa lỗi phía công ty).
 function retrySqlFailed() {
 var sh = getSqlQueueSheet_(), last = sh.getLastRow(), n = 0;

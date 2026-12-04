@@ -1,0 +1,74 @@
+﻿HƯỚNG DẪN GHI LOG ĐIỂM DANH QR VÀO PMCC (KHÔNG CẦN CÀI PYTHON)
+=================================================================
+
+Cách hoạt động: trang admin tạo sẵn một đoạn script SQL. Bạn sao chép, dán vào SSMS rồi bấm F5.
+Script luôn chạy ở chế độ XEM TRƯỚC trước (chạy xong tự hoàn tác, không thay đổi database).
+Chỉ khi bạn đổi @GHI = 1 thì mới ghi thật.
+
+Log QR được ghi vào bảng TC3 với "Số máy" = 99. Máy chấm công thật là số máy 1 đến 9 nên phân biệt được ngay.
+Chạy lại nhiều lần không bị trùng. Script không sửa, không xóa log của máy chấm công.
+
+
+PHẦN A - CẬP NHẬT PHẦN MỀM ĐIỂM DANH (làm 1 lần)
+-------------------------------------------------
+1. Mở Google Apps Script của dự án, dán toàn bộ nội dung file Code.gs mới, bấm Lưu.
+   Triển khai > Quản lý bản triển khai > biểu tượng bút chì > Phiên bản: "Phiên bản mới" > Triển khai.
+2. Trên GitHub, thay file admin.html bằng file admin.html mới (làm giống các lần cập nhật trước).
+3. Trong Google Sheet, tab NhanVien, cột F có tiêu đề "Machamcong". Mỗi nhân viên điền Mã AC
+   (là SỐ, đúng bằng cột "Mã AC" trong PMCC). Nhân viên chưa có Machamcong sẽ bị bỏ qua và được báo trên trang admin.
+
+
+PHẦN B - KIỂM TRA DATABASE (làm 1 lần, chỉ đọc, không thay đổi gì)
+------------------------------------------------------------------
+1. Mở SSMS, kết nối như bạn vẫn làm (192.168.0.236, tài khoản trong Config.txt của PMCC).
+2. Menu File > Open > File... chọn 01_KIEM_TRA.sql, bấm F5 (có thể mất 10-30 giây).
+3. Kéo xuống xem từng bảng kết quả, chụp màn hình gửi lại. Cần nhất:
+   - Bảng (1): hai cột "Quyền INSERT TC3" và "Quyền UPDATE TC3" phải bằng 1.
+   - Bảng (2): số 99 chưa xuất hiện trong cột "Số máy".
+   - Bảng (4): view/thủ tục nào "Dùng AttNo".
+4. Trước lần ghi thật đầu tiên, nên sao lưu: chuột phải database TGVNLWW > Tasks > Back Up...
+   tích "Copy-only backup" > OK.
+
+
+PHẦN C - THỬ VỚI 1 NHÂN VIÊN (làm 1 lần)
+----------------------------------------
+1. Nhờ một nhân viên thử điểm danh vào và ra bằng QR. Chọn người có Machamcong đúng và ít dùng máy chấm công.
+2. Mở trang admin, cuộn xuống khung "Xuất log cho phần mềm chấm công (PMCC)".
+   Chọn Từ ngày = hôm nay, Đến ngày = hôm nay, Số máy giữ 99. Bấm "Tạo script SQL", rồi "Sao chép script".
+3. Trong SSMS: bấm Ctrl+N (cửa sổ query mới), dán (Ctrl+V), bấm F5.
+   Lúc này là XEM TRƯỚC (@GHI = 0), chưa ghi gì. Xem bảng kết quả đầu tiên:
+   - "Tổng lượt QR trong script" và "Ghi mới" đúng bằng số lượt bạn mong đợi.
+   - Bảng "Mã AC không có trong Employees" phải TRỐNG. Nếu có mã, Machamcong của người đó đang sai
+     hoặc chưa có trong PMCC; sửa cột F rồi tạo lại script.
+4. Nếu đúng: tìm dòng   DECLARE @GHI int = 0;   đổi thành   DECLARE @GHI int = 1;   rồi bấm F5.
+   Kết quả hiện chữ "ĐÃ GHI THẬT".
+5. Mở PMCC, tính công cho ngày đó. Kiểm tra người thử: giờ vào/ra đúng, cột Số Máy hiện 99,
+   bảng công và các báo cáo hay dùng vẫn hiển thị bình thường.
+6. Có gì không ổn: chạy 03_LUI_LAI.sql (xem phần E), rồi gửi lại cho mình.
+
+
+PHẦN D - DÙNG HÀNG NGÀY
+-----------------------
+- Trước khi chốt/tính công, làm bước 2, 3, 4 của phần C với khoảng ngày từ 2 ngày trước đến hôm nay.
+  Chạy lại nhiều lần không bị trùng, nên cứ chọn dư ngày.
+- Khi trên trang admin bấm "Hủy" một lượt điểm danh: ở lần xuất kế tiếp (khoảng ngày có chứa ngày đó)
+  lượt này được đánh dấu xóa trong PMCC, nếu trước đó đã ghi.
+- Nếu bảng "Mã AC không có trong Employees" có dòng, hoặc trang admin báo "chưa có Machamcong": sửa cột F rồi xuất lại.
+- Dòng cảnh báo (ảnh cũ, ngoài vị trí...) mặc định vẫn được xuất. Muốn bỏ các lượt này, tích ô
+  "Bỏ các lượt có cảnh báo" trước khi tạo script.
+- Cột AttNo = 99 có thể hiện ở các màn hình/báo cáo có cột "Số Máy". Đó là cố ý để biết lượt đến từ QR.
+
+
+PHẦN E - LÙI LẠI KHI CẦN
+------------------------
+1. Mở 03_LUI_LAI.sql trong SSMS. Sửa dòng @TUNGAY thành ngày bắt đầu muốn gỡ (định dạng yyyymmdd).
+2. Bấm F5: chế độ XEM TRƯỚC, cho biết có bao nhiêu dòng QR sẽ bị gỡ.
+3. Đổi @GHI = 1, bấm F5. Các dòng có Số máy 99 từ ngày đó trở đi được đánh dấu xóa (AttNo = -1000), PMCC bỏ qua.
+   Log của máy chấm công không bị đụng tới.
+
+
+GHI CHÚ
+-------
+- Script đã được viết theo cấu trúc bảng TC3 (EmpID, CheckTime, AttNo; khóa chính EmpID + CheckTime) và Employees
+  mà bạn đã chụp hình. Mình chưa chạy được trên database thật của bạn, nên bước XEM TRƯỚC ở phần C là bắt buộc.
+- Muốn tự động hoàn toàn (không cần dán tay) thì làm sau khi chạy thủ công ổn định.

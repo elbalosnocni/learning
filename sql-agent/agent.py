@@ -158,9 +158,17 @@ def plan_event(ev, tcfg, meta, cancel_mode='mark_deleted', deleted_attno=-1000):
             cols.append(qident(A)); vals.append(tcfg['attno_value'])
         for col, v in (tcfg.get('extra_columns') or {}).items():
             cols.append(qident(col)); vals.append(t if v == '$time' else v)
-        sql = 'IF NOT EXISTS (SELECT 1 FROM %s WHERE %s=%%s AND %s=%%s) INSERT INTO %s (%s) VALUES (%s)' % (
-            T, E, C, T, ','.join(cols), ','.join(['%s'] * len(vals)))
-        plans.append(('GHI %s emp=%s time=%s' % (kind, emp, t), sql, tuple([emp, t] + vals)))
+        # Khóa theo nguồn QR để không nhầm với log máy thật; HOLDLOCK giảm race khi agent chạy chồng.
+        if A:
+            sql = 'IF NOT EXISTS (SELECT 1 FROM %s WITH (UPDLOCK, HOLDLOCK) WHERE %s=%%s AND %s=%%s AND %s=%%s) INSERT INTO %s (%s) VALUES (%s)' % (
+                T, E, C, qident(A), T, ','.join(cols), ','.join(['%s'] * len(vals)))
+            params = tuple([emp, t, tcfg['attno_value']] + vals)
+        else:
+            sql = 'IF NOT EXISTS (SELECT 1 FROM %s WITH (UPDLOCK, HOLDLOCK) WHERE %s=%%s AND %s=%%s) INSERT INTO %s (%s) VALUES (%s)' % (
+                T, E, C, T, ','.join(cols), ','.join(['%s'] * len(vals)))
+            params = tuple([emp, t] + vals)
+        plans.append(('GHI %s emp=%s time=%s' % (kind, emp, t), sql, params))
+        return plans
     elif kind in ('CANCEL_OUT', 'CANCEL_ALL'):
         if cancel_mode == 'ignore':
             return plans
@@ -168,13 +176,13 @@ def plan_event(ev, tcfg, meta, cancel_mode='mark_deleted', deleted_attno=-1000):
             t = time_value(ce['occurredAt'], ctype)
             if cancel_mode == 'delete':
                 plans.append(('XOA %s emp=%s time=%s' % (ce.get('eventType'), emp, t),
-                              'DELETE FROM %s WHERE %s=%%s AND %s=%%s' % (T, E, C), (emp, t)))
+                              'DELETE FROM %s WHERE %s=%%s AND %s=%%s AND %s=%%s' % (T, E, C, qident(A)), (emp, t, tcfg.get('attno_value'))))
             else:
                 if not A:
                     raise ValueError('cancel_mode=mark_deleted cần target.attno_col')
                 plans.append(('DANH DAU XOA %s emp=%s time=%s' % (ce.get('eventType'), emp, t),
-                              'UPDATE %s SET %s=%%s WHERE %s=%%s AND %s=%%s AND %s<>%%s' % (T, qident(A), E, C, qident(A)),
-                              (deleted_attno, emp, t, deleted_attno)))
+                              'UPDATE %s SET %s=%%s WHERE %s=%%s AND %s=%%s AND %s=%%s AND (%s IS NULL OR %s<>%%s)' % (T, qident(A), E, C, qident(A), qident(A), qident(A)),
+                              (deleted_attno, emp, t, tcfg.get('attno_value'), deleted_attno)))
     else:
         raise ValueError('eventType không hỗ trợ: %s' % kind)
     return plans
