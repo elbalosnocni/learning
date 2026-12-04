@@ -1,26 +1,29 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quản trị điểm danh</title>
   <link rel="icon" type="image/png" href="logo.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .modal{transition:opacity .2s ease}
     [hidden]{display:none!important}
   </style>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="./config.js"></script><script src="./api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./config.js"></script>
+  <script src="./api.js"></script>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800">
   <section id="login-container" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
       <div class="mb-6 text-center">
         <img src="logo.png" alt="Logo Oishi" class="mx-auto mb-3 h-20 w-auto">
-        <h1 class="text-2xl font-bold">Quản trị hệ thống</h1><p class="mt-1 text-sm text-slate-500">Đăng nhập để xem dữ liệu điểm danh</p>
+        <h1 class="text-2xl font-bold">Quản trị hệ thống</h1>
+        <p class="mt-1 text-sm text-slate-500">Đăng nhập để xem dữ liệu điểm danh</p>
       </div>
       <div id="login-error" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert"></div>
       <form id="login-form" class="space-y-4">
@@ -33,84 +36,110 @@
 
   <section id="dashboard-container" class="hidden">
     <header class="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm">
-      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-        <div class="flex items-center gap-3"><img src="logo.png" alt="Logo Oishi" class="h-11 w-auto"><div><h1 class="font-bold">QR Attendance Admin</h1><p class="text-xs text-slate-500">Hệ thống điểm danh Liwayway VN<span id="last-update" class="ml-2 text-slate-400"></span></p></div></div>
-        <div class="flex items-center gap-2"><a href="index.html" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-house mr-1"></i> Trang điểm danh</a><button onclick="handleLogout()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-right-from-bracket mr-1"></i> Đăng xuất</button></div>
+      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+        <div class="flex items-center gap-3">
+          <img src="logo.png" alt="Logo Oishi" class="h-10 w-auto">
+          <div>
+            <h1 class="font-bold">QR Attendance Admin</h1>
+            <p class="text-xs text-slate-500">Hệ thống điểm danh Liwayway VN <span id="last-update" class="ml-1 text-slate-400"></span></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadDashboardData()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-rotate mr-1"></i>Làm mới</button>
+          <a href="index.html" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-house mr-1"></i>Trang điểm danh</a>
+          <button onclick="handleLogout()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"><i class="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất</button>
+        </div>
       </div>
     </header>
-    <main class="mx-auto max-w-7xl space-y-6 px-4 py-6">
+
+    <main class="mx-auto max-w-7xl space-y-5 px-4 py-5">
       <section class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-end md:justify-between">
-        <div class="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid flex-1 gap-3 sm:grid-cols-3">
           <label class="text-sm font-medium">Ngày xem<input type="date" id="filter-date" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" onchange="loadDashboardData()"></label>
-          <label class="text-sm font-medium">Tìm kiếm<input id="search-input" type="search" placeholder="Mã NV, họ tên..." class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" oninput="applyFiltersAndSearch()"></label>
+          <label class="text-sm font-medium">Tìm kiếm<input id="search-input" type="search" placeholder="Mã NV, họ tên, bộ phận..." class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" oninput="applyFiltersAndSearch()"></label>
           <label class="text-sm font-medium">Trạng thái<select id="filter-status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" onchange="applyFiltersAndSearch()"><option value="ALL">Tất cả</option><option value="Đi trễ">Đi trễ</option><option value="Đúng giờ">Đúng giờ</option><option value="Vắng mặt">Vắng mặt</option><option value="Cảnh báo">Có cảnh báo</option></select></label>
         </div>
-        <button onclick="exportToExcel()" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700"><i class="fa-solid fa-file-excel mr-2"></i>Xuất Excel (CSV)</button>
+        <button onclick="exportToExcel()" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700"><i class="fa-solid fa-file-excel mr-2"></i>Xuất CSV</button>
       </section>
+
       <div id="page-error" class="hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"></div>
+
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Tổng nhân sự</p><p id="stat-total" class="mt-1 text-3xl font-bold">0</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Đã điểm danh</p><p id="stat-present" class="mt-1 text-3xl font-bold text-emerald-600">0</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Đi trễ</p><p id="stat-late" class="mt-1 text-3xl font-bold text-amber-600">0</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Vắng mặt</p><p id="stat-absent" class="mt-1 text-3xl font-bold text-rose-600">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Tổng nhân sự</p><p id="stat-total" class="mt-1 text-3xl font-bold">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Đã điểm danh</p><p id="stat-present" class="mt-1 text-3xl font-bold text-emerald-600">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Đi trễ</p><p id="stat-late" class="mt-1 text-3xl font-bold text-amber-600">0</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Vắng mặt</p><p id="stat-absent" class="mt-1 text-3xl font-bold text-rose-600">0</p></article>
       </div>
-      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="font-bold">Vị trí điểm danh trực quan</h2><p class="text-xs text-slate-500">Vòng tròn là bán kính hợp lệ; các điểm màu là vị trí GPS đã ghi nhận trong ngày.</p></div><span id="geo-status" class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Chưa cấu hình khu vực</span></div>
-        <div class="grid gap-3 sm:grid-cols-4">
-          <label class="text-sm">Vĩ độ trung tâm<input id="geo-lat" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="10.98"></label>
-          <label class="text-sm">Kinh độ trung tâm<input id="geo-lng" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="106.65"></label>
-          <label class="text-sm">Bán kính (m)<input id="geo-radius" type="number" min="100" max="100" value="100" readonly class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <div class="flex items-end gap-2"><button onclick="captureAdminLocation()" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">Lấy GPS hiện tại</button><button onclick="saveGeofenceConfig()" class="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">Lưu khu vực</button></div>
-        </div>
-        <div id="attendance-map" class="h-96 w-full rounded-xl border border-slate-200"></div>
-        <p id="map-legend" class="text-xs text-slate-500">Chấm xanh: trong bán kính · Chấm đỏ: ngoài bán kính · Vòng tròn xanh: khu vực được phép.</p>
-      </section>
-      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3" id="pmcc-card">
-        <div><h2 class="font-bold">Xuất log cho phần mềm chấm công (PMCC)</h2><p class="text-xs text-slate-500">Tạo script SQL để dán vào SSMS. Log QR được ghi vào bảng TC3 với Số máy riêng. Chạy lại nhiều lần không bị trùng, nên cứ chọn từ 2 ngày trước đến hôm nay.</p></div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <label class="text-sm font-medium">Từ ngày<input type="date" id="pmcc-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <label class="text-sm font-medium">Đến ngày<input type="date" id="pmcc-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <label class="text-sm font-medium">Số máy (AttNo)<input type="number" id="pmcc-somay" value="99" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="pmcc-skipwarn" class="h-4 w-4"> Bỏ các lượt có cảnh báo</label>
-          <div class="flex items-end"><button id="pmcc-btn" onclick="buildPmccScript()" class="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Tạo script SQL</button></div>
-        </div>
-        <div id="pmcc-msg" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"></div>
-        <div id="pmcc-out" class="hidden space-y-2">
-          <div class="flex flex-wrap gap-2"><button onclick="copyPmccSql()" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Sao chép script</button><button onclick="downloadPmccSql()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Tải file .sql</button><span id="pmcc-copied" class="self-center text-sm text-emerald-700"></span></div>
-          <textarea id="pmcc-text" readonly rows="10" class="w-full rounded-lg border border-slate-300 p-2 font-mono text-xs"></textarea>
-        </div>
-      </section>
-      <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3" id="admin-tools-card">
-        <div><h2 class="font-bold">Công cụ Admin: ATTLOG.DAT & bốc thăm may mắn</h2><p class="text-xs text-slate-500">Xuất log vào/ra từ Google Sheets để thử nhập thủ công PMCC/Ronald Jack; hoặc lấy danh sách nhân viên có mặt để bốc thăm.</p></div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label class="text-sm font-medium">Từ ngày<input type="date" id="dat-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <label class="text-sm font-medium">Đến ngày<input type="date" id="dat-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
-          <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="dat-skipwarn" class="h-4 w-4"> Bỏ lượt có cảnh báo</label>
-          <div class="flex items-end"><button id="dat-btn" onclick="downloadAttlogDat()" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white">Xuất attlog.dat</button></div>
-        </div>
-        <p class="text-xs text-amber-700">Lưu ý: định dạng mặc định 5 cột phân cách TAB: PIN, DateTime, Status (0 vào / 1 ra), Verify=1, WorkCode=0. Ronald Jack/PMCC có nhiều phiên bản nhập khác nhau; hãy thử với 1–2 nhân viên trên bản sao dữ liệu trước khi nhập hàng loạt.</p>
-        <div id="dat-msg" class="hidden rounded-lg border p-3 text-sm"></div>
-        <div class="border-t pt-3 space-y-3">
-          <div class="flex flex-wrap items-end gap-3">
-            <label class="text-sm font-medium">Ngày bốc thăm<input type="date" id="draw-date" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2"></label>
-            <label class="text-sm"><span class="block mb-1">Danh sách tham gia</span><select id="draw-mode" class="rounded-lg border border-slate-300 px-3 py-2"><option value="onsite">Đang có mặt (đã vào, chưa ra)</option><option value="attended">Đã từng điểm danh vào trong ngày</option></select></label>
-            <button onclick="loadDrawPeople()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Tải danh sách</button>
-            <button onclick="drawLuckyWinner()" class="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white">Bốc thăm 1 người</button>
-          </div>
-          <div id="draw-msg" class="text-sm text-slate-600">Chưa tải danh sách.</div>
-          <div id="draw-winner" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 text-center"><div class="text-xs uppercase tracking-wide text-amber-700">Người may mắn</div><div id="draw-winner-name" class="mt-1 text-2xl font-bold"></div><div id="draw-winner-code" class="text-sm text-slate-600"></div></div>
-          <div id="draw-list" class="max-h-48 overflow-auto text-sm"></div>
-        </div>
-      </section>
+
       <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4"><h2 class="font-bold">Chi tiết điểm danh</h2><span id="table-count" class="text-xs text-slate-500">0 dòng</span></div>
+        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 class="font-bold">Chi tiết điểm danh</h2><span id="table-count" class="text-xs text-slate-500">0 dòng</span></div>
         <div class="overflow-x-auto"><table class="min-w-full text-left text-sm">
           <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Mã NV</th><th class="px-4 py-3">Họ tên</th><th class="px-4 py-3">Phòng ban</th><th class="px-4 py-3">Bộ phận</th><th class="px-4 py-3">Chức vụ</th><th class="px-4 py-3">Ngày</th><th class="px-4 py-3">Giờ vào</th><th class="px-4 py-3">Giờ ra</th><th class="px-4 py-3">Ảnh vào</th><th class="px-4 py-3">Ảnh ra</th><th class="px-4 py-3">Số giờ</th><th class="px-4 py-3">Vị trí GPS</th><th class="px-4 py-3">Trạng thái</th><th class="px-4 py-3">Thao tác</th></tr></thead>
           <tbody id="table-body" class="divide-y divide-slate-100"><tr><td colspan="14" class="px-4 py-10 text-center text-slate-400">Chưa có dữ liệu</td></tr></tbody>
         </table></div>
         <div id="loading-spinner" class="hidden border-t border-slate-100 px-4 py-3 text-center text-sm text-blue-600"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang tải dữ liệu...</div>
       </section>
-      <p class="text-xs text-slate-500">Lưu ý: ngưỡng tính đi trễ được cấu hình trong Code.gs tại SHIFT_START_TIME.</p>
+
+      <section id="map-card" class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="font-bold">Vị trí điểm danh & Khu vực (100 m)</h2><p class="text-xs text-slate-500">Chấm xanh: trong bán kính · Chấm đỏ: ngoài bán kính · Vòng tròn xanh: khu vực hợp lệ.</p></div>
+          <span id="geo-status" class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Chưa cấu hình khu vực</span>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-4">
+          <label class="text-sm">Vĩ độ trung tâm<input id="geo-lat" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="10.98"></label>
+          <label class="text-sm">Kinh độ trung tâm<input id="geo-lng" type="number" step="any" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="106.65"></label>
+          <label class="text-sm">Bán kính (m)<input id="geo-radius" type="number" value="100" readonly class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2"></label>
+          <div class="flex items-end gap-2"><button onclick="captureAdminLocation()" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">Lấy GPS hiện tại</button><button onclick="saveGeofenceConfig()" class="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Lưu khu vực</button></div>
+        </div>
+        <div id="attendance-map" class="h-80 w-full rounded-xl border border-slate-200"></div>
+      </section>
+
+      <details class="rounded-2xl border border-slate-200 bg-white p-4" id="pmcc-card">
+        <summary class="cursor-pointer font-bold">Xuất thủ công cho PMCC (Script SQL / ATTLOG.DAT) & Bốc thăm may mắn</summary>
+        <div class="mt-4 space-y-6">
+          <div class="space-y-3">
+            <h3 class="text-sm font-semibold">1. Tạo Script SQL (bảng TC3)</h3>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <label class="text-sm font-medium">Từ ngày<input type="date" id="pmcc-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="text-sm font-medium">Đến ngày<input type="date" id="pmcc-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="text-sm font-medium">Số máy (AttNo)<input type="number" id="pmcc-somay" value="99" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="pmcc-skipwarn" class="h-4 w-4"> Bỏ lượt có cảnh báo</label>
+              <div class="flex items-end"><button id="pmcc-btn" onclick="buildPmccScript()" class="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Tạo script SQL</button></div>
+            </div>
+            <div id="pmcc-msg" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"></div>
+            <div id="pmcc-out" class="hidden space-y-2">
+              <div class="flex flex-wrap gap-2"><button onclick="copyPmccSql()" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Sao chép</button><button onclick="downloadPmccSql()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Tải .sql</button><span id="pmcc-copied" class="self-center text-sm text-emerald-700"></span></div>
+              <textarea id="pmcc-text" readonly rows="8" class="w-full rounded-lg border border-slate-300 p-2 font-mono text-xs"></textarea>
+            </div>
+          </div>
+
+          <div class="border-t pt-4 space-y-3">
+            <h3 class="text-sm font-semibold">2. Xuất file ATTLOG.DAT</h3>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label class="text-sm font-medium">Từ ngày<input type="date" id="dat-from" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="text-sm font-medium">Đến ngày<input type="date" id="dat-to" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" id="dat-skipwarn" class="h-4 w-4"> Bỏ lượt có cảnh báo</label>
+              <div class="flex items-end"><button id="dat-btn" onclick="downloadAttlogDat()" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white">Xuất attlog.dat</button></div>
+            </div>
+            <div id="dat-msg" class="hidden rounded-lg border p-3 text-sm"></div>
+          </div>
+
+          <div class="border-t pt-4 space-y-3">
+            <h3 class="text-sm font-semibold">3. Bốc thăm may mắn</h3>
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="text-sm font-medium">Ngày bốc thăm<input type="date" id="draw-date" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2"></label>
+              <label class="text-sm"><span class="block mb-1">Danh sách</span><select id="draw-mode" class="rounded-lg border border-slate-300 px-3 py-2"><option value="onsite">Đang có mặt (đã vào, chưa ra)</option><option value="attended">Đã từng điểm danh vào trong ngày</option></select></label>
+              <button onclick="loadDrawPeople()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Tải danh sách</button>
+              <button onclick="drawLuckyWinner()" class="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white">Bốc thăm 1 người</button>
+            </div>
+            <div id="draw-msg" class="text-sm text-slate-600">Chưa tải danh sách.</div>
+            <div id="draw-winner" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 text-center"><div class="text-xs uppercase tracking-wide text-amber-700">Người may mắn</div><div id="draw-winner-name" class="mt-1 text-2xl font-bold"></div><div id="draw-winner-code" class="text-sm text-slate-600"></div></div>
+            <div id="draw-list" class="max-h-44 overflow-auto text-sm"></div>
+          </div>
+        </div>
+      </details>
+
+      <p class="text-xs text-slate-500">Ngưỡng tính đi trễ cấu hình trong Code.gs tại SHIFT_START_TIME.</p>
     </main>
   </section>
 
@@ -135,195 +164,233 @@
 
 <script>
 'use strict';
-let masterData = [];
-let adminToken = sessionStorage.getItem('adminToken') || '';
+let masterData = [], adminToken = sessionStorage.getItem('adminToken') || '';
+let dashBusy = false, map = null, markersLayer = null, fenceLayer = null;
+let geofence = { lat: null, lng: null, radius: 100, enabled: false };
+let pmccSql = '', pmccName = 'log_QR_PMCC.sql', drawPeople = [], cancelTarget = null;
+const AUTO_REFRESH_MS = 30000;
 const $ = id => document.getElementById(id);
-const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function todayLocal(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-window.addEventListener('load',()=>{$('filter-date').value=todayLocal();if(adminToken){showDashboard();loadDashboardData();loadGeofenceConfig();}});
-$('login-form').addEventListener('submit',e=>{e.preventDefault();handleLogin();});
-function showDashboard(){$('login-container').classList.add('hidden');$('dashboard-container').classList.remove('hidden');}
-function showLogin(){$('dashboard-container').classList.add('hidden');$('login-container').classList.remove('hidden');}
-function handleLogin(){
- const user=$('username').value.trim(),pass=$('password').value,btn=$('btn-login'),err=$('login-error');
- err.classList.add('hidden');btn.disabled=true;btn.textContent='Đang xác thực...';
- AttendanceAPI.post('checkAdminLogin',{username:user,password:pass}).then(res=>{
-  btn.disabled=false;btn.textContent='Đăng nhập';
-  if(res&&res.success){adminToken=res.token;sessionStorage.setItem('adminToken',adminToken);showDashboard();loadDashboardData();loadGeofenceConfig();}
-  else{err.textContent=(res&&res.message)||'Đăng nhập không thành công.';err.classList.remove('hidden');}
- }).catch(e=>{btn.disabled=false;btn.textContent='Đăng nhập';err.textContent='Lỗi kết nối: '+e.message;err.classList.remove('hidden');});
-}
-function handleLogout(){const token=adminToken;adminToken='';sessionStorage.removeItem('adminToken');AttendanceAPI.post('logoutAdmin',{token}).catch(()=>{});showLogin();}
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 
-/*PMCC_BUILD_START*/
-function buildPmccSql(res,somay){
- const q=s=>String(s).replace(/'/g,"''").replace(/[\r\n\t]+/g,' ');
- const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o;};
- const d=new Date(),p2=n=>String(n).padStart(2,'0');
- const stamp=p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes());
- const P=res.punches||[],X=res.cancels||[],L=[];
- L.push('/* =====================================================================');
- L.push('   LOG ĐIỂM DANH QR -> PMCC (bảng TC3, cột Số máy = '+somay+')');
- L.push('   Khoảng ngày: '+res.from+' đến '+res.to+'   |   Tạo lúc: '+stamp);
- L.push('   Gồm '+P.length+' lượt vào/ra và '+X.length+' lượt đã hủy.');
- L.push('   CÁCH DÙNG: (1) Chạy nguyên script (F5) ở chế độ XEM TRƯỚC (@GHI = 0): không thay đổi dữ liệu.');
- L.push('              (2) Xem bảng kết quả. Nếu đúng, đổi thành @GHI = 1 rồi chạy lại để GHI THẬT.');
- L.push('   ===================================================================== */');
- const miss=(res.noAc||[]);
- if(miss.length){L.push('-- CHÚ Ý: '+miss.length+' mã NV chưa có Machamcong trong sheet NhanVien nên KHÔNG có trong script: '+miss.slice(0,40).map(x=>q(x.m)+' ('+x.n+' dòng)').join(', ')+(miss.length>40?' ...':''));}
- const bad=(res.badAc||[]);
- if(bad.length){L.push('-- CHÚ Ý: Machamcong không phải số nên KHÔNG có trong script: '+bad.slice(0,40).map(x=>q(x.m)+'='+q(x.ac)).join(', '));}
- L.push('USE [TGVNLWW];','GO','SET NOCOUNT ON;','SET XACT_ABORT ON;');
- L.push('DECLARE @GHI int = 0;        -- 0 = XEM TRƯỚC (không ghi gì) ; 1 = GHI THẬT');
- L.push('DECLARE @SOMAY int = '+Number(somay)+';     -- giá trị cột AttNo (Số máy) đánh dấu log QR');
- L.push("IF @SOMAY <= 0 BEGIN RAISERROR(N'@SOMAY phải là số dương (số âm PMCC dùng riêng).',16,1); RETURN; END");
- L.push("IF OBJECT_ID('tempdb..#qr') IS NOT NULL DROP TABLE #qr;","IF OBJECT_ID('tempdb..#huy') IS NOT NULL DROP TABLE #huy;");
- L.push('CREATE TABLE #qr  (EmpID int NOT NULL, CheckTime datetime NOT NULL, MaNV nvarchar(50) NULL, Loai varchar(3) NULL);');
- L.push('CREATE TABLE #huy (EmpID int NOT NULL, CheckTime datetime NOT NULL);');
- if(P.length){chunk(P,500).forEach(c=>{L.push('INSERT INTO #qr (EmpID, CheckTime, MaNV, Loai) VALUES');L.push(c.map(x=>"("+Number(x.a)+",'"+x.t+"',N'"+q(x.m)+"','"+(x.k==='OUT'?'OUT':'IN')+"')").join(',\r\n')+';');});}
- else L.push('-- (không có lượt vào/ra nào trong khoảng ngày này)');
- if(X.length){chunk(X,500).forEach(c=>{L.push('INSERT INTO #huy (EmpID, CheckTime) VALUES');L.push(c.map(x=>"("+Number(x.a)+",'"+x.t+"')").join(',\r\n')+';');});}
- else L.push('-- (không có lượt hủy nào)');
- L.push('','BEGIN TRAN;','DECLARE @tong int, @khongco int, @daghi int, @cosan int, @dahuy int;');
- L.push('SELECT @tong = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) x;');
- L.push('SELECT @khongco = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr q WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = q.EmpID)) x;');
- L.push('-- Ghi log mới (bỏ qua mã không có trong Employees và lượt đã có sẵn trong TC3)');
- L.push('INSERT INTO dbo.TC3 (EmpID, CheckTime, AttNo)','SELECT d.EmpID, d.CheckTime, @SOMAY','FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) d','WHERE EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = d.EmpID)','  AND NOT EXISTS (SELECT 1 FROM dbo.TC3 t WHERE t.EmpID = d.EmpID AND t.CheckTime = d.CheckTime);');
- L.push('SET @daghi = @@ROWCOUNT;','SET @cosan = @tong - @khongco - @daghi;');
- L.push('-- Lượt đã hủy: chỉ đánh dấu đã xóa (AttNo = -1000, giống cách PMCC tự xóa) với dòng do QR ghi, không đụng dòng của máy chấm công');
- L.push('UPDATE t SET t.AttNo = -1000','FROM dbo.TC3 t INNER JOIN #huy h ON h.EmpID = t.EmpID AND h.CheckTime = t.CheckTime','WHERE t.AttNo = @SOMAY;','SET @dahuy = @@ROWCOUNT;');
- L.push("SELECT CASE WHEN @GHI = 1 THEN N'ĐÃ GHI THẬT' ELSE N'XEM TRƯỚC (chưa ghi gì)' END AS [Chế độ], @tong AS [Tổng lượt QR trong script], @daghi AS [Ghi mới], @cosan AS [Đã có sẵn (bỏ qua)], @khongco AS [Mã AC không có trong Employees (bỏ qua)], @dahuy AS [Đánh dấu hủy];");
- L.push("SELECT DISTINCT q.EmpID AS [Mã AC không có trong Employees], q.MaNV AS [Mã NV (sheet)] FROM #qr q WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = q.EmpID);");
- L.push('IF @GHI = 1 COMMIT TRAN ELSE ROLLBACK TRAN;');
- L.push("IF @GHI = 1 PRINT N'ĐÃ GHI THẬT vào TC3.' ELSE PRINT N'CHỈ XEM TRƯỚC: chưa ghi gì. Nếu kết quả đúng, đổi @GHI = 1 rồi chạy lại.';");
- L.push('DROP TABLE #qr;','DROP TABLE #huy;');
- return L.join('\r\n');
-}
-/*PMCC_BUILD_END*/
-let pmccSql='',pmccName='log_QR_PMCC.sql';
-window.addEventListener('load',()=>{const t=new Date(),f=new Date(t.getTime()-2*86400000),fmt=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');if($('pmcc-from')){$('pmcc-from').value=fmt(f);$('pmcc-to').value=fmt(t);}if($('dat-from')){$('dat-from').value=fmt(f);$('dat-to').value=fmt(t);$('draw-date').value=fmt(t);}});
-function pmccMsg(html,bad){const m=$('pmcc-msg');m.className='rounded-lg border p-3 text-sm '+(bad?'border-red-200 bg-red-50 text-red-700':'border-slate-200 bg-slate-50 text-slate-700');m.innerHTML=html;}
-function buildPmccScript(){
- if(!adminToken)return;
- const from=$('pmcc-from').value,to=$('pmcc-to').value,somay=parseInt($('pmcc-somay').value,10),btn=$('pmcc-btn');
- if(!from||!to||from>to){pmccMsg('Hãy chọn khoảng ngày hợp lệ.',true);return;}
- if(!(somay>0)){pmccMsg('Số máy phải là số dương (số âm PMCC dùng riêng).',true);return;}
- btn.disabled=true;btn.textContent='Đang tạo...';$('pmcc-out').classList.add('hidden');pmccMsg('Đang lấy dữ liệu...');
- AttendanceAPI.post('exportPmcc',{token:adminToken,from,to,skipWarned:$('pmcc-skipwarn').checked}).then(res=>{
-  btn.disabled=false;btn.textContent='Tạo script SQL';
-  if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();pmccMsg(esc((res&&res.message)||'Không xuất được dữ liệu.'),true);return;}
-  pmccSql=buildPmccSql(res,somay);pmccName='log_QR_PMCC_'+from+'_'+to+'.sql';
-  $('pmcc-text').value=pmccSql;$('pmcc-out').classList.remove('hidden');$('pmcc-copied').textContent='';
-  const parts=['<b>'+(res.punches||[]).length+'</b> lượt vào/ra, <b>'+(res.cancels||[]).length+'</b> lượt đã hủy (từ '+esc(res.from)+' đến '+esc(res.to)+').'];
-  if((res.noAc||[]).length)parts.push('<br>⚠ <b>'+res.noAc.length+'</b> mã NV chưa có Machamcong (cột F sheet NhanVien) nên bị bỏ: '+res.noAc.slice(0,15).map(x=>esc(x.m)).join(', ')+(res.noAc.length>15?' ...':''));
-  if((res.badAc||[]).length)parts.push('<br>⚠ <b>'+res.badAc.length+'</b> mã có Machamcong không phải số: '+res.badAc.slice(0,10).map(x=>esc(x.m)+'='+esc(x.ac)).join(', '));
-  if(res.warned)parts.push('<br>'+(res.skippedWarned?('Đã bỏ <b>'+res.skippedWarned+'</b> dòng có cảnh báo.'):('Có <b>'+res.warned+'</b> dòng đang có cảnh báo vẫn được xuất; hãy xem lại trong bảng bên dưới nếu cần.')));
-  pmccMsg(parts.join(''));
- }).catch(e=>{btn.disabled=false;btn.textContent='Tạo script SQL';pmccMsg('Lỗi kết nối: '+esc(e.message),true);});
-}
-function copyPmccSql(){
- const ta=$('pmcc-text'),done=()=>{$('pmcc-copied').textContent='Đã sao chép. Dán vào SSMS (Ctrl+V).';};
- if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(pmccSql).then(done).catch(()=>{ta.select();document.execCommand('copy');done();});}
- else{ta.select();document.execCommand('copy');done();}
-}
-function downloadPmccSql(){
- const blob=new Blob(['\uFEFF'+pmccSql],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');
- a.href=URL.createObjectURL(blob);a.download=pmccName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-}
-let drawPeople=[];
-function datMsg(html,bad){const el=$('dat-msg');el.className='rounded-lg border p-3 text-sm '+(bad?'border-red-200 bg-red-50 text-red-700':'border-slate-200 bg-slate-50 text-slate-700');el.innerHTML=html;}
-function downloadAttlogDat(){
- if(!adminToken)return;const from=$('dat-from').value,to=$('dat-to').value,btn=$('dat-btn');
- if(!from||!to||from>to){datMsg('Hãy chọn khoảng ngày hợp lệ.',true);return;}
- btn.disabled=true;btn.textContent='Đang tạo...';datMsg('Đang lấy dữ liệu điểm danh...');
- AttendanceAPI.post('exportAttlogDat',{token:adminToken,from,to,skipWarned:$('dat-skipwarn').checked}).then(res=>{
-  btn.disabled=false;btn.textContent='Xuất attlog.dat';if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();datMsg(esc((res&&res.message)||'Không xuất được file.'),true);return;}
-  const lines=(res.records||[]).map(x=>[x.ac,x.datetime,x.status,1,0].join('\t'));
-  const blob=new Blob([lines.join('\r\n')+(lines.length?'\r\n':'')],{type:'text/plain;charset=ascii'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='attlog.dat';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-  let msg='<b>'+lines.length+'</b> lượt log đã xuất. Định dạng: PIN / DateTime / Status / Verify / WorkCode.';
-  if((res.missing||[]).length)msg+='<br>Thiếu Mã chấm công: '+res.missing.map(x=>esc(x.code)).join(', ');
-  if((res.invalid||[]).length)msg+='<br>Mã chấm công không hợp lệ: '+res.invalid.map(x=>esc(x.code)+'='+esc(x.ac)).join(', ');
-  if(res.warned)msg+='<br>Có '+res.warned+' lượt có cảnh báo'+(res.skippedWarned?' (đã bỏ '+res.skippedWarned+')':' (đã xuất, cần rà soát)')+'.';
-  datMsg(msg);
- }).catch(e=>{btn.disabled=false;btn.textContent='Xuất attlog.dat';datMsg('Lỗi kết nối: '+esc(e.message),true);});
-}
-function loadDrawPeople(){const date=$('draw-date').value,mode=$('draw-mode').value;if(!date){$('draw-msg').textContent='Chọn ngày bốc thăm.';return;}$('draw-msg').textContent='Đang tải...';$('draw-winner').classList.add('hidden');
- AttendanceAPI.post('getPresentEmployees',{token:adminToken,date,mode}).then(res=>{if(!res||!res.success){$('draw-msg').textContent=(res&&res.message)||'Không tải được danh sách.';return;}drawPeople=res.people||[];$('draw-msg').textContent='Có '+drawPeople.length+' người đủ điều kiện.';$('draw-list').innerHTML=drawPeople.length?'<ol class="list-decimal pl-6">'+drawPeople.map(x=>'<li>'+esc(x.code)+' — '+esc(x.name)+' ('+esc(x.inTime)+(x.outTime?' → '+esc(x.outTime):' — đang có mặt')+')</li>').join('')+'</ol>':'Không có nhân viên phù hợp.';}).catch(e=>$('draw-msg').textContent='Lỗi: '+e.message);}
-function drawLuckyWinner(){if(!drawPeople.length){$('draw-msg').textContent='Chưa có danh sách. Hãy tải danh sách trước.';return;}const winner=drawPeople[Math.floor(Math.random()*drawPeople.length)];$('draw-winner-name').textContent=winner.name||winner.code;$('draw-winner-code').textContent='Mã NV: '+winner.code+' · Vào: '+winner.inTime+(winner.outTime?' · Ra: '+winner.outTime:' · Đang có mặt');$('draw-winner').classList.remove('hidden');}
+window.addEventListener('load', () => {
+  const t = new Date(), f = new Date(t.getTime() - 2 * 86400000);
+  $('filter-date').value = fmtDate(t);
+  $('pmcc-from').value = fmtDate(f); $('pmcc-to').value = fmtDate(t);
+  $('dat-from').value = fmtDate(f); $('dat-to').value = fmtDate(t);
+  $('draw-date').value = fmtDate(t);
+  if (adminToken) { showDashboard(); loadDashboardData(); loadGeofenceConfig(); }
+});
 
-var dashBusy=false;
-function loadDashboardData(silent){
- if(!adminToken||dashBusy)return;dashBusy=true;const spinner=$('loading-spinner'),err=$('page-error');if(!silent)spinner.classList.remove('hidden');err.classList.add('hidden');
- AttendanceAPI.post('getAdminDashboardData',{token:adminToken,date:$('filter-date').value}).then(res=>{
-  dashBusy=false;spinner.classList.add('hidden');
-  if(!res||!res.success){if(res&&String(res.message||'').includes('Phiên đăng nhập'))handleLogout();err.textContent=(res&&res.message)||'Không tải được dữ liệu.';err.classList.remove('hidden');return;}
-  const s=res.summary||{};$('stat-total').textContent=s.totalEmployees||0;$('stat-present').textContent=s.totalCheckedIn||0;$('stat-late').textContent=s.totalLate||0;$('stat-absent').textContent=s.totalAbsent||0;
-  masterData=Array.isArray(res.detailRecords)?res.detailRecords:[];applyFiltersAndSearch();renderAttendanceMap(!!silent);$('last-update').textContent='· Cập nhật '+new Date().toLocaleTimeString('vi-VN');
- }).catch(e=>{dashBusy=false;spinner.classList.add('hidden');err.textContent='Lỗi máy chủ: '+e.message;err.classList.remove('hidden');});
+$('login-form').addEventListener('submit', e => { e.preventDefault(); handleLogin(); });
+function showDashboard() { $('login-container').classList.add('hidden'); $('dashboard-container').classList.remove('hidden'); }
+function showLogin() { $('dashboard-container').classList.add('hidden'); $('login-container').classList.remove('hidden'); }
+
+function handleLogin() {
+  const user = $('username').value.trim(), pass = $('password').value, btn = $('btn-login'), err = $('login-error');
+  err.classList.add('hidden'); btn.disabled = true; btn.textContent = 'Đang xác thực...';
+  AttendanceAPI.post('checkAdminLogin', { username: user, password: pass }).then(res => {
+    btn.disabled = false; btn.textContent = 'Đăng nhập';
+    if (res && res.success) {
+      adminToken = res.token; sessionStorage.setItem('adminToken', adminToken);
+      showDashboard(); loadDashboardData(); loadGeofenceConfig();
+    } else {
+      err.textContent = (res && res.message) || 'Đăng nhập không thành công.'; err.classList.remove('hidden');
+    }
+  }).catch(e => { btn.disabled = false; btn.textContent = 'Đăng nhập'; err.textContent = 'Lỗi kết nối: ' + e.message; err.classList.remove('hidden'); });
 }
-let map=null,markersLayer=null,fenceLayer=null,geofence={lat:null,lng:null,radius:100,enabled:false};
-function initAttendanceMap(){
- if(map)return;
- map=L.map('attendance-map').setView([10.98,106.65],13);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
- markersLayer=L.layerGroup().addTo(map);fenceLayer=L.layerGroup().addTo(map);
+
+function handleLogout() {
+  const token = adminToken; adminToken = ''; sessionStorage.removeItem('adminToken');
+  AttendanceAPI.post('logoutAdmin', { token }).catch(() => {});
+  showLogin();
 }
-function loadGeofenceConfig(){
- AttendanceAPI.get('getPublicConfig').then(r=>{
-  if(r&&r.geofence){geofence=r.geofence;$('geo-lat').value=geofence.lat==null?'':geofence.lat;$('geo-lng').value=geofence.lng==null?'':geofence.lng;$('geo-radius').value=100;updateGeoStatus();renderAttendanceMap();}
- }).catch(e=>{$('geo-status').textContent='Không tải được cấu hình';});
+
+function loadDashboardData(silent) {
+  if (!adminToken || dashBusy) return;
+  dashBusy = true;
+  const spinner = $('loading-spinner'), err = $('page-error');
+  if (!silent) spinner.classList.remove('hidden');
+  err.classList.add('hidden');
+  AttendanceAPI.post('getAdminDashboardData', { token: adminToken, date: $('filter-date').value }).then(res => {
+    dashBusy = false; spinner.classList.add('hidden');
+    if (!res || !res.success) {
+      if (res && String(res.message || '').includes('Phiên đăng nhập')) handleLogout();
+      err.textContent = (res && res.message) || 'Không tải được dữ liệu.'; err.classList.remove('hidden'); return;
+    }
+    const s = res.summary || {};
+    $('stat-total').textContent = s.totalEmployees || 0;
+    $('stat-present').textContent = s.totalCheckedIn || 0;
+    $('stat-late').textContent = s.totalLate || 0;
+    $('stat-absent').textContent = s.totalAbsent || 0;
+    masterData = Array.isArray(res.detailRecords) ? res.detailRecords : [];
+    applyFiltersAndSearch();
+    renderAttendanceMap(!!silent);
+    $('last-update').textContent = '· Cập nhật ' + new Date().toLocaleTimeString('vi-VN');
+  }).catch(e => { dashBusy = false; spinner.classList.add('hidden'); err.textContent = 'Lỗi máy chủ: ' + e.message; err.classList.remove('hidden'); });
 }
-function updateGeoStatus(){
- const el=$('geo-status');if(geofence.enabled){el.textContent='Đang áp dụng · '+geofence.radius+' m';el.className='rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700';}
- else{el.textContent='Chưa cấu hình khu vực';el.className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700';}
+
+function initAttendanceMap() {
+  if (map) return;
+  map = L.map('attendance-map').setView([10.98, 106.65], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+  fenceLayer = L.layerGroup().addTo(map);
 }
-function captureAdminLocation(){
- if(!navigator.geolocation){alert('Trình duyệt không hỗ trợ GPS.');return;}
- navigator.geolocation.getCurrentPosition(p=>{$('geo-lat').value=p.coords.latitude.toFixed(7);$('geo-lng').value=p.coords.longitude.toFixed(7);},e=>alert('Không lấy được vị trí: '+e.message),{enableHighAccuracy:true,timeout:20000});
+
+function loadGeofenceConfig() {
+  AttendanceAPI.get('getPublicConfig').then(r => {
+    if (r && r.geofence) {
+      geofence = r.geofence;
+      $('geo-lat').value = geofence.lat == null ? '' : geofence.lat;
+      $('geo-lng').value = geofence.lng == null ? '' : geofence.lng;
+      $('geo-radius').value = 100;
+      updateGeoStatus(); renderAttendanceMap();
+    }
+  }).catch(() => { $('geo-status').textContent = 'Không tải được cấu hình'; });
 }
-function saveGeofenceConfig(){
- const lat=Number($('geo-lat').value),lng=Number($('geo-lng').value),radius=100;
- AttendanceAPI.post('saveGeofence',{token:adminToken,lat,lng,radius}).then(r=>{
-  if(!r||!r.success){alert((r&&r.message)||'Không lưu được.');return;}
-  geofence=r.geofence;updateGeoStatus();renderAttendanceMap();alert(r.message);
- }).catch(e=>alert(e.message));
+
+function updateGeoStatus() {
+  const el = $('geo-status');
+  if (geofence.enabled) {
+    el.textContent = 'Đang áp dụng · ' + geofence.radius + ' m';
+    el.className = 'rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700';
+  } else {
+    el.textContent = 'Chưa cấu hình khu vực';
+    el.className = 'rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700';
+  }
 }
-function renderAttendanceMap(keepView){
- if(!$('attendance-map'))return;initAttendanceMap();markersLayer.clearLayers();fenceLayer.clearLayers();
- const pts=[];
- if(geofence.enabled){
-  const center=[geofence.lat,geofence.lng];L.circle(center,{radius:geofence.radius,color:'#2563eb',fillColor:'#60a5fa',fillOpacity:.12,weight:2}).addTo(fenceLayer);
-  L.marker(center).addTo(fenceLayer).bindPopup('Tâm khu vực điểm danh');
-  pts.push(center);
- }
- masterData.forEach(r=>{
-  if(r.lat==null||r.lng==null||!isFinite(Number(r.lat))||!isFinite(Number(r.lng)))return;
-  const ll=[Number(r.lat),Number(r.lng)],inside=geofence.enabled&&Number(r.distance)<=Number(geofence.radius);
-  const color=inside?'#16a34a':'#dc2626';
-  L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:.95}).addTo(markersLayer)
-   .bindPopup('<b>'+esc(r.name)+' ('+esc(r.id)+')</b><br>'+esc(r.timeIn)+' · GPS ±'+esc(r.accuracy||'?')+' m<br>Cách tâm: '+esc(r.distance||'?')+' m');
-  pts.push(ll);
- });
- if(pts.length&&!keepView)map.fitBounds(pts,{padding:[30,30],maxZoom:17});
+
+function captureAdminLocation() {
+  if (!navigator.geolocation) { alert('Trình duyệt không hỗ trợ GPS.'); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    $('geo-lat').value = p.coords.latitude.toFixed(7);
+    $('geo-lng').value = p.coords.longitude.toFixed(7);
+  }, e => alert('Không lấy được vị trí: ' + e.message), { enableHighAccuracy: true, timeout: 20000 });
 }
-function focusAttendancePoint(lat,lng){initAttendanceMap();map.setView([lat,lng],18);setTimeout(()=>map.invalidateSize(),100);}
-function statusBase(item){if(item.status==='Vắng mặt')return 'Vắng mặt';if(String(item.status).includes('Đi trễ'))return 'Đi trễ';return 'Đúng giờ';}
-function applyFiltersAndSearch(){const q=$('search-input').value.toLocaleLowerCase('vi').trim(),f=$('filter-status').value;const rows=masterData.filter(x=>{const hay=[x.id,x.name,x.dept,x.bophan,x.chucvu].join(' ').toLocaleLowerCase('vi');const matchText=hay.includes(q);const matchStatus=f==='ALL'||(f==='Cảnh báo'?!!x.warning:statusBase(x)===f);return matchText&&matchStatus;});$('table-count').textContent=rows.length+' dòng';if(!rows.length){$('table-body').innerHTML='<tr><td colspan="14" class="px-4 py-10 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>';return;}$('table-body').innerHTML=rows.map(r=>{const status=statusBase(r),cls=status==='Vắng mặt'?'bg-rose-50 text-rose-700':status==='Đi trễ'?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700';const photo=(id,url,label)=>(id||url)?`<button type="button" class="photo-link text-blue-600 underline" data-id="${esc(id||'')}" data-url="${esc(url||'')}" data-name="${esc(r.name+' - '+label)}">Xem ảnh</button>`:'<span class="text-slate-300">—</span>';return `<tr class="hover:bg-slate-50"><td class="whitespace-nowrap px-4 py-3 font-medium">${esc(r.id)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.name)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.dept)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.bophan)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.chucvu)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.date)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.timeIn)}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.timeOut)}</td><td class="px-4 py-3">${photo(r.photoInId,r.photoIn,'Ảnh vào')}</td><td class="px-4 py-3">${photo(r.photoOutId,r.photoOut,'Ảnh ra')}</td><td class="whitespace-nowrap px-4 py-3">${esc(r.hours)}</td><td class="whitespace-nowrap px-4 py-3">${(r.latIn!=null||r.latOut!=null)?`<div>${r.latIn!=null?`<button class="text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latIn)},${Number(r.lngIn)})">Vào: ${esc(r.distanceIn||'?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyIn||'?')} m</div>`:''}${r.latOut!=null?`<button class="mt-1 text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latOut)},${Number(r.lngOut)})">Ra: ${esc(r.distanceOut||'?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyOut||'?')} m</div>`:''}</div>`:'—'}</td><td class="whitespace-nowrap px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${cls}">${esc(r.status)}</span>${r.warning?`<p class="mt-1 max-w-xs text-xs text-amber-700" title="${esc(r.warning)}">${esc(r.warning)}</p>`:''}</td><td class="whitespace-nowrap px-4 py-3">${r.row?`<button type="button" class="cancel-link text-rose-600 underline" data-row="${r.row}">Hủy</button>`:'<span class="text-slate-300">—</span>'}</td></tr>`;}).join('');}
-$('table-body').addEventListener('click',e=>{const b=e.target.closest('.photo-link');if(b)openImageModal(b.dataset.id,b.dataset.url,b.dataset.name);});
-function openImageModal(fileId,fallbackUrl,name){
- $('modal-title').textContent=name;$('modal-img').src='';$('image-modal').classList.remove('hidden');$('image-modal').classList.add('flex');
- if(fileId){$('modal-img').alt='Đang tải ảnh...';AttendanceAPI.post('getPhoto',{token:adminToken,fileId:fileId}).then(r=>{if(r&&r.success)$('modal-img').src=r.dataUrl;else alert((r&&r.message)||'Không tải được ảnh.');}).catch(e=>alert(e.message));}
- else if(fallbackUrl){$('modal-img').src=fallbackUrl;}
+
+function saveGeofenceConfig() {
+  const lat = Number($('geo-lat').value), lng = Number($('geo-lng').value), radius = 100;
+  AttendanceAPI.post('saveGeofence', { token: adminToken, lat, lng, radius }).then(r => {
+    if (!r || !r.success) { alert((r && r.message) || 'Không lưu được.'); return; }
+    geofence = r.geofence; updateGeoStatus(); renderAttendanceMap(); alert(r.message);
+  }).catch(e => alert(e.message));
 }
-function closeImageModal(){$('image-modal').classList.add('hidden');$('image-modal').classList.remove('flex');$('modal-img').src='';}
-function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}
-function exportToExcel(){const q=$('search-input').value.toLocaleLowerCase('vi').trim(),f=$('filter-status').value;const rows=masterData.filter(x=>[x.id,x.name,x.dept,x.bophan,x.chucvu].join(' ').toLocaleLowerCase('vi').includes(q)&&(f==='ALL'||(f==='Cảnh báo'?!!x.warning:statusBase(x)===f)));if(!rows.length){alert('Không có dữ liệu để xuất.');return;}const header=['Mã nhân viên','Họ tên','Phòng ban','Bộ phận','Chức vụ','Ngày','Giờ vào','Giờ ra','Số giờ','Trạng thái','Cảnh báo','Ảnh vào','Ảnh ra','Vĩ độ','Kinh độ','Sai số GPS','Khoảng cách GPS'];const lines=[header,...rows.map(r=>[r.id,r.name,r.dept,r.bophan,r.chucvu,r.date,r.timeIn,r.timeOut,r.hours,r.status,r.warning,r.photoIn,r.photoOut,r.lat,r.lng,r.accuracy,r.distance])].map(row=>row.map(csvCell).join(','));const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='BaoCao_DiemDanh_'+$('filter-date').value+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
-</script>
-<script>
-/* Ảnh thu nhỏ trong bảng: tải theo lô khi cuộn tới, bấm vào ảnh để xem ảnh lớn */
-const thumbCache = new Map();
+
+function renderAttendanceMap(keepView) {
+  if (!$('attendance-map')) return;
+  initAttendanceMap(); markersLayer.clearLayers(); fenceLayer.clearLayers();
+  const pts = [];
+  if (geofence.enabled) {
+    const center = [geofence.lat, geofence.lng];
+    L.circle(center, { radius: geofence.radius, color: '#2563eb', fillColor: '#60a5fa', fillOpacity: .12, weight: 2 }).addTo(fenceLayer);
+    L.marker(center).addTo(fenceLayer).bindPopup('Tâm khu vực điểm danh');
+    pts.push(center);
+  }
+  function addPoint(r, lat, lng, acc, dist, kind, time) {
+    if (lat == null || lng == null || !isFinite(Number(lat)) || !isFinite(Number(lng))) return;
+    const ll = [Number(lat), Number(lng)], inside = geofence.enabled && Number(dist) <= Number(geofence.radius);
+    L.circleMarker(ll, { radius: 8, color: '#fff', weight: 2, fillColor: inside ? '#16a34a' : '#dc2626', fillOpacity: .95 })
+      .addTo(markersLayer)
+      .bindPopup('<b>' + esc(r.name) + ' (' + esc(r.id) + ')</b><br>' + kind + ' lúc ' + esc(time) + ' · GPS ±' + esc(acc || '?') + ' m<br>Cách tâm: ' + esc(dist || '?') + ' m');
+    pts.push(ll);
+  }
+  masterData.forEach(r => {
+    addPoint(r, r.latIn, r.lngIn, r.accuracyIn, r.distanceIn, 'Vào ca', r.timeIn);
+    if (r.latOut != null && r.lngOut != null) addPoint(r, r.latOut, r.lngOut, r.accuracyOut, r.distanceOut, 'Ra ca', r.timeOut);
+  });
+  if (pts.length && !keepView) map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 });
+}
+
+function focusAttendancePoint(lat, lng) {
+  initAttendanceMap();
+  $('map-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  map.setView([lat, lng], 18);
+  setTimeout(() => map.invalidateSize(), 200);
+}
+
+function statusBase(item) {
+  if (item.status === 'Vắng mặt') return 'Vắng mặt';
+  return String(item.status).includes('Đi trễ') ? 'Đi trễ' : 'Đúng giờ';
+}
+
+function filteredRows() {
+  const q = $('search-input').value.toLocaleLowerCase('vi').trim(), f = $('filter-status').value;
+  return masterData.filter(x => {
+    const hay = [x.id, x.name, x.dept, x.bophan, x.chucvu].join(' ').toLocaleLowerCase('vi');
+    return hay.includes(q) && (f === 'ALL' || (f === 'Cảnh báo' ? !!x.warning : statusBase(x) === f));
+  });
+}
+
+function applyFiltersAndSearch() {
+  const rows = filteredRows();
+  $('table-count').textContent = rows.length + ' dòng';
+  if (!rows.length) {
+    $('table-body').innerHTML = '<tr><td colspan="14" class="px-4 py-10 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>';
+    return;
+  }
+  $('table-body').innerHTML = rows.map(r => {
+    const status = statusBase(r);
+    const cls = status === 'Vắng mặt' ? 'bg-rose-50 text-rose-700' : status === 'Đi trễ' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700';
+    const photo = (id, url, label) => (id || url)
+      ? `<button type="button" class="photo-link text-blue-600 underline" data-id="${esc(id || '')}" data-url="${esc(url || '')}" data-name="${esc(r.name + ' - ' + label)}">Xem ảnh</button>`
+      : '<span class="text-slate-300">—</span>';
+    return `<tr class="hover:bg-slate-50">
+      <td class="whitespace-nowrap px-4 py-3 font-medium">${esc(r.id)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.name)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.dept)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.bophan)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.chucvu)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.date)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.timeIn)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.timeOut)}</td>
+      <td class="px-4 py-3">${photo(r.photoInId, r.photoIn, 'Ảnh vào')}</td>
+      <td class="px-4 py-3">${photo(r.photoOutId, r.photoOut, 'Ảnh ra')}</td>
+      <td class="whitespace-nowrap px-4 py-3">${esc(r.hours)}</td>
+      <td class="whitespace-nowrap px-4 py-3">${(r.latIn != null || r.latOut != null) ? `<div>
+        ${r.latIn != null ? `<button class="text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latIn)},${Number(r.lngIn)})">Vào: ${esc(r.distanceIn || '?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyIn || '?')} m</div>` : ''}
+        ${r.latOut != null ? `<button class="mt-1 text-blue-600 underline" onclick="focusAttendancePoint(${Number(r.latOut)},${Number(r.lngOut)})">Ra: ${esc(r.distanceOut || '?')} m</button><div class="text-xs text-slate-500">±${esc(r.accuracyOut || '?')} m</div>` : ''}
+      </div>` : '—'}</td>
+      <td class="whitespace-nowrap px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${cls}">${esc(r.status)}</span>${r.warning ? `<p class="mt-1 max-w-xs text-xs text-amber-700" title="${esc(r.warning)}">${esc(r.warning)}</p>` : ''}</td>
+      <td class="whitespace-nowrap px-4 py-3">${r.row ? `<button type="button" class="cancel-link text-rose-600 underline" data-row="${r.row}">Hủy</button>` : '<span class="text-slate-300">—</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+$('table-body').addEventListener('click', e => {
+  const b = e.target.closest('.photo-link');
+  if (b) { openImageModal(b.dataset.id, b.dataset.url, b.dataset.name); return; }
+  const c = e.target.closest('.cancel-link');
+  if (c) openCancel(Number(c.dataset.row));
+});
+
+function openImageModal(fileId, fallbackUrl, name) {
+  $('modal-title').textContent = name; $('modal-img').src = '';
+  $('image-modal').classList.remove('hidden'); $('image-modal').classList.add('flex');
+  if (fileId) {
+    $('modal-img').alt = 'Đang tải ảnh...';
+    AttendanceAPI.post('getPhoto', { token: adminToken, fileId }).then(r => {
+      if (r && r.success) $('modal-img').src = r.dataUrl;
+      else alert((r && r.message) || 'Không tải được ảnh.');
+    }).catch(e => alert(e.message));
+  } else if (fallbackUrl) $('modal-img').src = fallbackUrl;
+}
+function closeImageModal() { $('image-modal').classList.add('hidden'); $('image-modal').classList.remove('flex'); $('modal-img').src = ''; }
+
+function exportToExcel() {
+  const rows = filteredRows();
+  if (!rows.length) { alert('Không có dữ liệu để xuất.'); return; }
+  const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const header = ['Mã nhân viên','Họ tên','Phòng ban','Bộ phận','Chức vụ','Ngày','Giờ vào','Giờ ra','Số giờ','Trạng thái','Cảnh báo','Ảnh vào','Ảnh ra','Vĩ độ','Kinh độ','Sai số GPS','Khoảng cách GPS'];
+  const lines = [header, ...rows.map(r => [r.id,r.name,r.dept,r.bophan,r.chucvu,r.date,r.timeIn,r.timeOut,r.hours,r.status,r.warning,r.photoIn,r.photoOut,r.lat,r.lng,r.accuracy,r.distance])].map(row => row.map(csvCell).join(','));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'BaoCao_DiemDanh_' + $('filter-date').value + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+}
+
+// ---------- Thumbnail lazy load ----------
+const thumbCache = new Map(), BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 let thumbQueue = [], thumbTimer = null, thumbBusy = false;
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const thumbObserver = new IntersectionObserver(entries => {
   entries.forEach(en => {
     if (!en.isIntersecting) return;
@@ -333,14 +400,15 @@ const thumbObserver = new IntersectionObserver(entries => {
     if (!thumbQueue.includes(id)) thumbQueue.push(id);
     clearTimeout(thumbTimer); thumbTimer = setTimeout(flushThumbs, 150);
   });
-}, {rootMargin: '200px'});
+}, { rootMargin: '200px' });
+
 async function flushThumbs() {
   if (thumbBusy) return;
   thumbBusy = true;
   while (thumbQueue.length) {
     const batch = thumbQueue.splice(0, 6);
     try {
-      const r = await AttendanceAPI.post('getThumbs', {token: adminToken, ids: batch});
+      const r = await AttendanceAPI.post('getThumbs', { token: adminToken, ids: batch });
       if (r && r.success) batch.forEach(id => { if (r.thumbs[id]) thumbCache.set(id, r.thumbs[id]); });
     } catch (e) {}
     batch.forEach(id => document.querySelectorAll('img[data-thumb="' + id + '"]').forEach(img => {
@@ -350,57 +418,156 @@ async function flushThumbs() {
   }
   thumbBusy = false;
 }
+
 function enhanceThumbs() {
   document.querySelectorAll('#table-body .photo-link:not([data-enh])').forEach(b => {
     b.dataset.enh = '1';
     if (!b.dataset.id) return;
     b.className = 'photo-link block';
-    b.innerHTML = '<img src="' + BLANK + '" data-thumb="' + b.dataset.id + '" alt="" class="h-16 w-16 animate-pulse rounded-lg border border-slate-200 bg-slate-100 object-cover">';
+    b.innerHTML = '<img src="' + BLANK + '" data-thumb="' + b.dataset.id + '" alt="" class="h-14 w-14 animate-pulse rounded-lg border border-slate-200 bg-slate-100 object-cover">';
     const img = b.firstChild;
     img.addEventListener('load', () => { if (img.src !== BLANK) img.classList.remove('animate-pulse'); });
     thumbObserver.observe(img);
   });
 }
-new MutationObserver(enhanceThumbs).observe(document.getElementById('table-body'), {childList: true});
-enhanceThumbs();
-</script>
-<script>
-/* Tự làm mới dữ liệu: chỉ khi tab đang mở, đã đăng nhập và đang xem ngày hôm nay */
-const AUTO_REFRESH_MS = 30000; // 30 giây; đổi thành 15000 nếu muốn 15 giây
-function ddTodayStr(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function ddAutoRefresh(){
-  if(document.hidden||!adminToken||$('dashboard-container').classList.contains('hidden'))return;
-  const d=$('filter-date').value;if(d&&d!==ddTodayStr())return;
+new MutationObserver(enhanceThumbs).observe($('table-body'), { childList: true });
+
+// ---------- Auto refresh ----------
+function ddAutoRefresh() {
+  if (document.hidden || !adminToken || $('dashboard-container').classList.contains('hidden')) return;
+  const d = $('filter-date').value;
+  if (d && d !== fmtDate(new Date())) return;
   loadDashboardData(true);
 }
 setInterval(ddAutoRefresh, AUTO_REFRESH_MS);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ddAutoRefresh();});
-</script>
-<script>
-/* Admin hủy điểm danh */
-let cancelTarget=null;
-function openCancel(row){
-  const r=masterData.find(x=>x.row===row);if(!r)return;
-  cancelTarget=r;const hasOut=!!r.timeOut&&r.timeOut!=='--:--';
-  $('cancel-info').textContent=r.name+' ('+r.id+') · '+r.date+' · vào '+r.timeIn+(hasOut?' · ra '+r.timeOut:' · chưa ra ca');
-  $('cancel-out-wrap').classList.toggle('hidden',!hasOut);
-  document.querySelector('input[name=cancel-kind][value='+(hasOut?'out':'all')+']').checked=true;
-  $('cancel-reason').value='';$('cancel-error').classList.add('hidden');$('cancel-submit').disabled=false;
-  const m=$('cancel-modal');m.classList.remove('hidden');m.classList.add('flex');$('cancel-reason').focus();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ddAutoRefresh(); });
+
+// ---------- Cancel ----------
+function openCancel(row) {
+  const r = masterData.find(x => x.row === row); if (!r) return;
+  cancelTarget = r; const hasOut = !!r.timeOut && r.timeOut !== '--:--';
+  $('cancel-info').textContent = r.name + ' (' + r.id + ') · ' + r.date + ' · vào ' + r.timeIn + (hasOut ? ' · ra ' + r.timeOut : ' · chưa ra ca');
+  $('cancel-out-wrap').classList.toggle('hidden', !hasOut);
+  document.querySelector('input[name=cancel-kind][value=' + (hasOut ? 'out' : 'all') + ']').checked = true;
+  $('cancel-reason').value = ''; $('cancel-error').classList.add('hidden'); $('cancel-submit').disabled = false;
+  $('cancel-modal').classList.remove('hidden'); $('cancel-modal').classList.add('flex'); $('cancel-reason').focus();
 }
-function closeCancel(){const m=$('cancel-modal');m.classList.add('hidden');m.classList.remove('flex');cancelTarget=null;}
-function submitCancel(){
-  if(!cancelTarget)return;
-  const reason=$('cancel-reason').value.trim(),err=$('cancel-error');
-  if(reason.length<3){err.textContent='Hãy nhập lý do hủy.';err.classList.remove('hidden');return;}
-  const kind=document.querySelector('input[name=cancel-kind]:checked').value,t=cancelTarget,btn=$('cancel-submit');
-  btn.disabled=true;err.classList.add('hidden');
-  AttendanceAPI.post('cancelAttendance',{token:adminToken,row:t.row,code:t.id,date:t.date,timeIn:t.timeIn,kind:kind,reason:reason}).then(res=>{
-    if(res&&res.success){closeCancel();const w=setInterval(()=>{if(!dashBusy){clearInterval(w);loadDashboardData(true);}},300);}
-    else{btn.disabled=false;err.textContent=(res&&res.message)||'Không hủy được.';err.classList.remove('hidden');}
-  }).catch(e=>{btn.disabled=false;err.textContent='Lỗi kết nối: '+e.message;err.classList.remove('hidden');});
+function closeCancel() { $('cancel-modal').classList.add('hidden'); $('cancel-modal').classList.remove('flex'); cancelTarget = null; }
+function submitCancel() {
+  if (!cancelTarget) return;
+  const reason = $('cancel-reason').value.trim(), err = $('cancel-error');
+  if (reason.length < 3) { err.textContent = 'Hãy nhập lý do hủy.'; err.classList.remove('hidden'); return; }
+  const kind = document.querySelector('input[name=cancel-kind]:checked').value, t = cancelTarget, btn = $('cancel-submit');
+  btn.disabled = true; err.classList.add('hidden');
+  AttendanceAPI.post('cancelAttendance', { token: adminToken, row: t.row, code: t.id, date: t.date, timeIn: t.timeIn, kind, reason }).then(res => {
+    if (res && res.success) { closeCancel(); const w = setInterval(() => { if (!dashBusy) { clearInterval(w); loadDashboardData(true); } }, 300); }
+    else { btn.disabled = false; err.textContent = (res && res.message) || 'Không hủy được.'; err.classList.remove('hidden'); }
+  }).catch(e => { btn.disabled = false; err.textContent = 'Lỗi kết nối: ' + e.message; err.classList.remove('hidden'); });
 }
-$('table-body').addEventListener('click',e=>{const b=e.target.closest('.cancel-link');if(b)openCancel(Number(b.dataset.row));});
+
+// ---------- PMCC SQL, ATTLOG.DAT, Lucky Draw ----------
+function buildPmccSql(res, somay) {
+  const q = s => String(s).replace(/'/g, "''").replace(/[\r\n\t]+/g, ' ');
+  const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+  const P = res.punches || [], X = res.cancels || [], L = [];
+  L.push('USE [TGVNLWW];', 'GO', 'SET NOCOUNT ON;', 'SET XACT_ABORT ON;');
+  L.push('DECLARE @GHI int = 0; -- 0 = XEM TRƯỚC ; 1 = GHI THẬT');
+  L.push('DECLARE @SOMAY int = ' + Number(somay) + ';');
+  L.push("IF @SOMAY <= 0 BEGIN RAISERROR(N'@SOMAY phải dương.',16,1); RETURN; END");
+  L.push("IF OBJECT_ID('tempdb..#qr') IS NOT NULL DROP TABLE #qr;", "IF OBJECT_ID('tempdb..#huy') IS NOT NULL DROP TABLE #huy;");
+  L.push('CREATE TABLE #qr (EmpID int NOT NULL, CheckTime datetime NOT NULL, MaNV nvarchar(50) NULL, Loai varchar(3) NULL);');
+  L.push('CREATE TABLE #huy (EmpID int NOT NULL, CheckTime datetime NOT NULL);');
+  if (P.length) chunk(P, 500).forEach(c => { L.push('INSERT INTO #qr (EmpID, CheckTime, MaNV, Loai) VALUES'); L.push(c.map(x => `(${Number(x.a)},'${x.t}',N'${q(x.m)}','${x.k === 'OUT' ? 'OUT' : 'IN'}')`).join(',\r\n') + ';'); });
+  if (X.length) chunk(X, 500).forEach(c => { L.push('INSERT INTO #huy (EmpID, CheckTime) VALUES'); L.push(c.map(x => `(${Number(x.a)},'${x.t}')`).join(',\r\n') + ';'); });
+  L.push('BEGIN TRAN;', 'DECLARE @tong int, @khongco int, @daghi int, @cosan int, @dahuy int;');
+  L.push('SELECT @tong = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) x;');
+  L.push('SELECT @khongco = COUNT(*) FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr q WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = q.EmpID)) x;');
+  L.push('INSERT INTO dbo.TC3 (EmpID, CheckTime, AttNo)', 'SELECT d.EmpID, d.CheckTime, @SOMAY', 'FROM (SELECT DISTINCT EmpID, CheckTime FROM #qr) d', 'WHERE EXISTS (SELECT 1 FROM dbo.Employees e WHERE e.EmpID = d.EmpID)', '  AND NOT EXISTS (SELECT 1 FROM dbo.TC3 t WHERE t.EmpID = d.EmpID AND t.CheckTime = d.CheckTime);');
+  L.push('SET @daghi = @@ROWCOUNT; SET @cosan = @tong - @khongco - @daghi;');
+  L.push('UPDATE t SET t.AttNo = -1000 FROM dbo.TC3 t INNER JOIN #huy h ON h.EmpID = t.EmpID AND h.CheckTime = t.CheckTime WHERE t.AttNo = @SOMAY;');
+  L.push('SET @dahuy = @@ROWCOUNT;');
+  L.push("SELECT CASE WHEN @GHI = 1 THEN N'ĐÃ GHI THẬT' ELSE N'XEM TRƯỚC' END AS [Chế độ], @tong AS [Tổng], @daghi AS [Ghi mới], @cosan AS [Đã có], @khongco AS [Thiếu Employees], @dahuy AS [Đã hủy];");
+  L.push('IF @GHI = 1 COMMIT TRAN ELSE ROLLBACK TRAN;', 'DROP TABLE #qr;', 'DROP TABLE #huy;');
+  return L.join('\r\n');
+}
+
+function pmccMsg(html, bad) {
+  const m = $('pmcc-msg');
+  m.className = 'rounded-lg border p-3 text-sm ' + (bad ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-700');
+  m.innerHTML = html;
+}
+
+function buildPmccScript() {
+  if (!adminToken) return;
+  const from = $('pmcc-from').value, to = $('pmcc-to').value, somay = parseInt($('pmcc-somay').value, 10), btn = $('pmcc-btn');
+  if (!from || !to || from > to) { pmccMsg('Hãy chọn khoảng ngày hợp lệ.', true); return; }
+  if (!(somay > 0)) { pmccMsg('Số máy phải là số dương.', true); return; }
+  btn.disabled = true; btn.textContent = 'Đang tạo...'; $('pmcc-out').classList.add('hidden'); pmccMsg('Đang lấy dữ liệu...');
+  AttendanceAPI.post('exportPmcc', { token: adminToken, from, to, skipWarned: $('pmcc-skipwarn').checked }).then(res => {
+    btn.disabled = false; btn.textContent = 'Tạo script SQL';
+    if (!res || !res.success) { if (res && String(res.message || '').includes('Phiên đăng nhập')) handleLogout(); pmccMsg(esc((res && res.message) || 'Không xuất được dữ liệu.'), true); return; }
+    pmccSql = buildPmccSql(res, somay); pmccName = 'log_QR_PMCC_' + from + '_' + to + '.sql';
+    $('pmcc-text').value = pmccSql; $('pmcc-out').classList.remove('hidden'); $('pmcc-copied').textContent = '';
+    const parts = [`<b>${(res.punches || []).length}</b> lượt vào/ra, <b>${(res.cancels || []).length}</b> lượt đã hủy.`];
+    if ((res.noAc || []).length) parts.push(`<br>⚠ <b>${res.noAc.length}</b> mã NV chưa có Machamcong: ${res.noAc.slice(0, 15).map(x => esc(x.m)).join(', ')}`);
+    if ((res.badAc || []).length) parts.push(`<br>⚠ <b>${res.badAc.length}</b> mã không hợp lệ: ${res.badAc.slice(0, 10).map(x => esc(x.m) + '=' + esc(x.ac)).join(', ')}`);
+    pmccMsg(parts.join(''));
+  }).catch(e => { btn.disabled = false; btn.textContent = 'Tạo script SQL'; pmccMsg('Lỗi kết nối: ' + esc(e.message), true); });
+}
+
+function copyPmccSql() {
+  const ta = $('pmcc-text'), done = () => { $('pmcc-copied').textContent = 'Đã sao chép.'; };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(pmccSql).then(done).catch(() => { ta.select(); document.execCommand('copy'); done(); });
+  else { ta.select(); document.execCommand('copy'); done(); }
+}
+
+function downloadPmccSql() {
+  const blob = new Blob(['\uFEFF' + pmccSql], { type: 'text/plain;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = pmccName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function datMsg(html, bad) {
+  const el = $('dat-msg');
+  el.className = 'rounded-lg border p-3 text-sm ' + (bad ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-700');
+  el.innerHTML = html;
+}
+
+function downloadAttlogDat() {
+  if (!adminToken) return;
+  const from = $('dat-from').value, to = $('dat-to').value, btn = $('dat-btn');
+  if (!from || !to || from > to) { datMsg('Hãy chọn khoảng ngày hợp lệ.', true); return; }
+  btn.disabled = true; btn.textContent = 'Đang tạo...'; datMsg('Đang lấy dữ liệu...');
+  AttendanceAPI.post('exportAttlogDat', { token: adminToken, from, to, skipWarned: $('dat-skipwarn').checked }).then(res => {
+    btn.disabled = false; btn.textContent = 'Xuất attlog.dat';
+    if (!res || !res.success) { if (res && String(res.message || '').includes('Phiên đăng nhập')) handleLogout(); datMsg(esc((res && res.message) || 'Không xuất được file.'), true); return; }
+    const lines = (res.records || []).map(x => [x.ac, x.datetime, x.status, 1, 0].join('\t'));
+    const blob = new Blob([lines.join('\r\n') + (lines.length ? '\r\n' : '')], { type: 'text/plain;charset=ascii' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'attlog.dat'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    datMsg(`<b>${lines.length}</b> lượt log đã xuất.`);
+  }).catch(e => { btn.disabled = false; btn.textContent = 'Xuất attlog.dat'; datMsg('Lỗi kết nối: ' + esc(e.message), true); });
+}
+
+function loadDrawPeople() {
+  const date = $('draw-date').value, mode = $('draw-mode').value;
+  if (!date) { $('draw-msg').textContent = 'Chọn ngày bốc thăm.'; return; }
+  $('draw-msg').textContent = 'Đang tải...'; $('draw-winner').classList.add('hidden');
+  AttendanceAPI.post('getPresentEmployees', { token: adminToken, date, mode }).then(res => {
+    if (!res || !res.success) { $('draw-msg').textContent = (res && res.message) || 'Không tải được danh sách.'; return; }
+    drawPeople = res.people || [];
+    $('draw-msg').textContent = 'Có ' + drawPeople.length + ' người đủ điều kiện.';
+    $('draw-list').innerHTML = drawPeople.length ? '<ol class="list-decimal pl-6">' + drawPeople.map(x => `<li>${esc(x.code)} — ${esc(x.name)} (${esc(x.inTime)}${x.outTime ? ' → ' + esc(x.outTime) : ' — đang có mặt'})</li>`).join('') + '</ol>' : 'Không có nhân viên phù hợp.';
+  }).catch(e => $('draw-msg').textContent = 'Lỗi: ' + e.message);
+}
+
+function drawLuckyWinner() {
+  if (!drawPeople.length) { $('draw-msg').textContent = 'Hãy tải danh sách trước.'; return; }
+  const w = drawPeople[Math.floor(Math.random() * drawPeople.length)];
+  $('draw-winner-name').textContent = w.name || w.code;
+  $('draw-winner-code').textContent = `Mã NV: ${w.code} · Vào: ${w.inTime}${w.outTime ? ' · Ra: ' + w.outTime : ' · Đang có mặt'}`;
+  $('draw-winner').classList.remove('hidden');
+}
 </script>
 </body>
 </html>
